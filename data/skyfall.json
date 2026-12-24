@@ -1,0 +1,103 @@
+{
+  "_doc": "Todos os números do Skyfall (battle royale). Nada de número de jogo no código.",
+  "partida": {"esquadrao": 3, "alt_min": 14.0, "camadas": [0.25, 0.6], "nomes_camadas": ["Céu inferior", "Céu intermediário", "Céu superior"], "mira_camada": [0.9, 1.0, 1.15], "metros": "1 unidade = 1 metro"},
+  "mapas": {
+    "prototipo": {"nome": "2 x 2 km", "jogadores": 12, "raio": 1000.0, "alt_max": 380.0, "ilha": 1.6, "tempo": 1.0, "baus": 1.0},
+    "grande": {"nome": "4 x 4 km", "jogadores": 24, "raio": 2000.0, "alt_max": 560.0, "ilha": 2.5, "tempo": 3.5, "baus": 1.6}
+  },
+  "regioes": {
+    "centro": {"nome": "Fortaleza do Céu", "modelos": ["fortaleza"], "ilhas": 1, "tam": [122, 122], "alt": [0.33, 0.33], "baus": 6},
+    "norte": {"nome": "Montanhas da Tormenta", "modelos": ["montanha", "montanha_b"], "ilhas": 3, "tam": [52, 74], "alt": [0.32, 0.6], "baus": 5},
+    "sul": {"nome": "Arquipélago", "modelos": ["praia", "praia_b"], "ilhas": 6, "tam": [22, 36], "alt": [0.14, 0.5], "baus": 3},
+    "leste": {"nome": "Cidade Abandonada", "modelos": ["cidade", "cidade_b"], "ilhas": 3, "tam": [50, 66], "alt": [0.3, 0.48], "baus": 6},
+    "oeste": {"nome": "Ruínas Antigas", "modelos": ["ruinas", "ruinas_b"], "ilhas": 3, "tam": [42, 60], "alt": [0.1, 0.3], "baus": 5, "sucata": 1.6},
+    "bordas": {"nome": "Bordas", "modelos": ["farol"], "ilhas": 3, "tam": [20, 28], "alt": [0.2, 0.55], "baus": 2},
+    "reliquias": {"nome": "Relíquias do Alto", "modelos": ["reliquia"], "ilhas": 4, "tam": [11, 13], "alt": [0.72, 0.86], "baus": 1}
+  },
+  "corrente": {"largura": 70.0, "forca": 0.45, "alt": [0.25, 0.62]},
+  "raio": {"cada": 5.0, "aviso": 1.4, "area": 20.0, "dano": 60.0},
+  "navio": {"casco": 1550.0, "vel": 37.0, "acel": 24.0, "re": 0.35, "giro_graus": 62.0, "giro_acel_graus": 170.0, "largada_vel": 20.0, "subida": 13.0, "subida_acel": 16.0, "subida_freio": 0.3, 
+    "raio": 3.6, "meia_quilha": 6.0, "batida_dano": 5.0, "kits": 1, "kits_max": 3, "kit_cura": 0.28, "kit_seg": 5.0},
+  "tiro": {"salva_seg": 0.09, "arco_bordo": 58.0, "arco_proa": 50.0, "elevacao": 82.0, "mira_mult": 2.4, "carga_seg": 0.7, "carga_dano": [1.05, 1.05], "trava_espalha": [0.15, 0.008], "trava_giro": 0.6, "trava_alvo": 0.4, "trava_longe": 0.35, "trava_golpe": 0.0016, "carga_guia": 1.1, "perfeito_seg": 0.32, "perfeito_dano": 1.25, "cansa_seg": 1.1, "cansa_min": 0.35, "alto_alcance": 0.15},
+  "classes": {
+    "corveta": {"nome": "Corveta", "papel": "Batedora", "casco": 0.88, "vel": 1.16, "giro": 1.2, "dano": 0.93, "escala": 0.85, "bordo": "corrente", "frase": "Rápida e frágil. Escolhe a briga e sai dela.",
+      "h1": {"id": "vento", "nome": "Vento de Popa", "icone": "tailwind", "recarga": 13.0, "seg": 3.0, "vel": 0.6},
+      "h2": {"id": "neblina", "nome": "Neblina", "icone": "fog_dive", "recarga": 18.0, "seg": 3.0, "bonus": 0.4}},
+    "galeao": {"nome": "Galeão", "papel": "Baluarte", "casco": 1.18, "vel": 0.92, "giro": 0.95, "dano": 1.04, "escala": 1.2, "bordo": "ferro", "frase": "Aguenta a troca de tiros e protege a frota.",
+      "h1": {"id": "remendo", "nome": "Remendo", "icone": "repair", "recarga": 22.0, "cura": 0.1},
+      "h2": {"id": "escudo", "nome": "Escudo", "icone": "fleet_shield", "recarga": 22.0, "seg": 4.0, "absorve": 180.0, "raio": 45.0}},
+    "junco": {"nome": "Junco", "papel": "Artilheiro", "casco": 1.18, "vel": 1.05, "giro": 1.08, "dano": 1.2, "escala": 1.0, "bordo": "ferro", "frase": "Castiga de longe e mina o caminho de quem persegue.",
+      "h1": {"id": "foguetorio", "nome": "Foguetório", "icone": "rocket_rain", "recarga": 15.0, "tiros": 8, "seg": 1.4, "dano": 17.0, "alcance": 125.0},
+      "h2": {"id": "bombinhas", "nome": "Minas", "icone": "firecrackers", "recarga": 16.0, "minas": 4, "dano": 55.0, "lento": 0.45, "seg": 2.5, "vida": 18.0, "raio": 13.0}},
+    "fantasma": {"nome": "Assombração", "papel": "Caçadora", "casco": 1.22, "vel": 1.1, "giro": 1.1, "dano": 1.12, "escala": 1.0, "bordo": "metralha", "frase": "Prende a presa e castiga à queima-roupa.",
+      "h1": {"id": "travessia", "nome": "Travessia", "icone": "phase", "recarga": 15.0, "seg": 2.6, "vel": 0.4, "guarda": 0.5},
+      "h2": {"id": "correntes", "nome": "Correntes", "icone": "grave_chains", "recarga": 19.0, "raio": 48.0, "seg": 2.6, "lento": 0.75, "dano": 60.0}}
+  },
+  "armas": {
+    "ferro": {"nome": "Canhões de ferro", "lado": "bordo", "icone": "i_canhao_naval", "dano": 12.0, "balas": 5, "recarga": 1.3, "alcance": 150.0, "vel": 205.0, "tam": 1.0, "estilo": 0},
+    "corrente": {"nome": "Balas encadeadas", "lado": "bordo", "icone": "i_balas", "dano": 13.5, "balas": 4, "recarga": 1.2, "alcance": 140.0, "vel": 210.0, "tam": 0.9, "estilo": 1, "lento": 0.28, "lento_seg": 1.8},
+    "metralha": {"nome": "Metralha", "lado": "bordo", "icone": "i_metralha", "dano": 9.0, "balas": 10, "recarga": 1.5, "alcance": 100.0, "vel": 220.0, "tam": 0.55, "estilo": 0, "espalha": 0.035},
+    "foguete": {"nome": "Foguetes", "lado": "proa", "icone": "rocket_rain", "dano": 13.0, "balas": 5, "recarga": 2.6, "alcance": 180.0, "vel": 135.0, "tam": 0.9, "estilo": 2, "guia": 1.1},
+    "mor": {"nome": "Canhão-mor", "lado": "proa", "icone": "great_cannon", "dano": 90.0, "balas": 1, "recarga": 3.6, "alcance": 170.0, "vel": 140.0, "tam": 1.7, "estilo": 3, "area": 11.0},
+    "arpao": {"nome": "Arpão", "lado": "proa", "icone": "harpoon", "dano": 36.0, "balas": 1, "recarga": 4.5, "alcance": 125.0, "vel": 190.0, "tam": 1.0, "estilo": 5, "puxa": 24.0, "lento": 0.5, "lento_seg": 2.0}
+  },
+  "grau_dano": 0.14,
+  "pecas": {
+    "cordame": {"nome": "Cordame novo", "lugar": "motor", "grau": 1, "icone": "i_cordame", "vel": 0.08},
+    "helice": {"nome": "Hélice de bronze", "lugar": "motor", "grau": 2, "icone": "i_olho_furacao", "vel": 0.14},
+    "pluma": {"nome": "Pluma de grifo", "lugar": "motor", "grau": 2, "icone": "i_pluma", "subida": 0.45, "giro": 0.12},
+    "leme": {"nome": "Leme ligeiro", "lugar": "motor", "grau": 1, "icone": "i_v_ligeiras", "giro": 0.2, "acel": 0.3},
+    "fornalha": {"nome": "Fornalha interna", "lugar": "motor", "grau": 3, "icone": "i_fornalha_interna", "vel": 0.2, "acel": 0.4},
+    "rebites": {"nome": "Rebites", "lugar": "blindagem", "grau": 1, "icone": "i_rebites", "casco": 0.1},
+    "chapa": {"nome": "Chapa de ferro", "lugar": "blindagem", "grau": 2, "icone": "i_chapa", "armadura": 0.12},
+    "viga": {"nome": "Viga de carvalho", "lugar": "blindagem", "grau": 2, "icone": "i_viga", "casco": 0.2},
+    "tartaruga": {"nome": "Casco de tartaruga", "lugar": "blindagem", "grau": 3, "icone": "i_casco_tartaruga", "casco": 0.2, "armadura": 0.12, "vel": -0.05},
+    "vivo": {"nome": "Casco vivo", "lugar": "blindagem", "grau": 3, "icone": "i_casco_vivo", "casco": 0.12, "regen": 0.009},
+    "polvora": {"nome": "Pólvora fina", "lugar": "arsenal", "grau": 1, "icone": "i_polvora", "dano": 0.08},
+    "mira": {"nome": "Mira de bronze", "lugar": "arsenal", "grau": 2, "icone": "i_mira_bronze", "alcance": 0.18},
+    "salva": {"nome": "Salva rápida", "lugar": "arsenal", "grau": 2, "icone": "i_tambor_guerra", "recarga": 0.16},
+    "dragao": {"nome": "Bala de dragão", "lugar": "arsenal", "grau": 3, "icone": "i_bala_dragao", "dano": 0.22},
+    "dupla": {"nome": "Salva dupla", "lugar": "arsenal", "grau": 3, "icone": "i_salva_dupla", "balas": 1},
+    "rum": {"nome": "Barril de rum", "lugar": "porao", "grau": 1, "icone": "i_rum", "recarga": 0.06},
+    "machado": {"nome": "Machados do contramestre", "lugar": "porao", "grau": 2, "icone": "i_machado_marujo", "dano": 0.1, "giro": 0.08},
+    "mapa": {"nome": "Mapa do tesouro", "lugar": "porao", "grau": 2, "icone": "i_mapa", "saque": 0.6, "sucata": 0.3},
+    "garrafa": {"nome": "Tempestade na garrafa", "lugar": "porao", "grau": 2, "icone": "i_tempestade_garrafa", "tempestade": 0.5},
+    "motim": {"nome": "Bandeira do motim", "lugar": "porao", "grau": 3, "icone": "i_motim", "dano": 0.12, "recarga": 0.1}
+  },
+  "melhorias": {"custo": [60, 110, 170], "arma": 0.09, "motor": 0.06, "casco": 0.11},
+  "saque": {"raio": 27.0, "seg": 1.7, "vel_max": 0.55, "sucata": [22, 42], "chance_arma": 0.3, "chance_kit": 0.38, "pesos": [0.52, 0.38, 0.1], "oferta_seg": 15.0, "desmanche": 16},
+  "tempestade": [
+    {"espera": 150.0, "fecha": 60.0, "raio": 0.62, "chao": 0.05, "teto": 0.92, "dano": 9.0},
+    {"espera": 85.0, "fecha": 60.0, "raio": 0.36, "chao": 0.14, "teto": 0.8, "dano": 16.0},
+    {"espera": 65.0, "fecha": 50.0, "raio": 0.18, "chao": 0.24, "teto": 0.68, "dano": 28.0},
+    {"espera": 45.0, "fecha": 45.0, "raio": 0.07, "chao": 0.32, "teto": 0.58, "dano": 50.0},
+    {"espera": 25.0, "fecha": 45.0, "raio": 0.0, "chao": 0.4, "teto": 0.46, "dano": 100.0}
+  ],
+  "carga": {"tempos": [130.0, 260.0, 380.0], "queda": 9.0},
+  "feras": {
+    "dragao": {"nome": "Dragão negro", "casco": 1600.0, "raio": 9.0, "vel": 21.0, "alcance": 105.0, "dano": 60.0, "recarga": 2.4, "estilo": 3, "tam": 1.6, "sucata": 90},
+    "arraia": {"nome": "Arraia", "casco": 260.0, "raio": 5.0, "vel": 13.0, "alcance": 62.0, "dano": 22.0, "recarga": 2.6, "estilo": 5, "tam": 0.7, "sucata": 28}
+  },
+  "progresso": {
+    "nivel_base": 150, "nivel_mais": 50,
+    "xp": {"partida": 25, "lugar": 90, "vitoria": 200, "abate": 25, "bau": 5, "dragao": 60},
+    "feitos": {
+      "vitoria": {"nome": "Dono do céu", "texto": "vença uma partida", "conta": "vitorias", "meta": 1},
+      "pirata": {"nome": "Pirata de verdade", "texto": "afunde 15 navios", "conta": "abates", "meta": 15},
+      "tesouro": {"nome": "Caça-tesouros", "texto": "abra 60 baús", "conta": "baus", "meta": 60},
+      "dragao": {"nome": "Mata-dragão", "texto": "derrube o dragão da fortaleza", "conta": "dragoes", "meta": 1}
+    },
+    "pinturas": {
+      "turquesa": {"nome": "Turquesa", "matiz": 0.49, "cor": [0.05, 0.6, 0.66], "nivel": 1},
+      "anil": {"nome": "Anil", "matiz": 0.62, "cor": [0.1, 0.22, 0.75], "nivel": 2},
+      "ouro": {"nome": "Dourado", "matiz": 0.125, "cor": [0.85, 0.6, 0.08], "nivel": 3},
+      "esmeralda": {"nome": "Esmeralda", "matiz": 0.38, "cor": [0.05, 0.55, 0.22], "nivel": 5},
+      "violeta": {"nome": "Violeta", "matiz": 0.75, "cor": [0.42, 0.14, 0.75], "nivel": 7},
+      "lima": {"nome": "Lima", "matiz": 0.24, "cor": [0.45, 0.72, 0.08], "feito": "vitoria"},
+      "magenta": {"nome": "Magenta", "matiz": 0.87, "cor": [0.8, 0.1, 0.55], "feito": "pirata"},
+      "cobre": {"nome": "Cobre velho", "matiz": 0.07, "cor": [0.75, 0.34, 0.1], "feito": "tesouro"},
+      "meia_noite": {"nome": "Meia-noite", "matiz": 0.68, "cor": [0.12, 0.08, 0.36], "feito": "dragao"}
+    }
+  },
+  "bots": {"reacao": 0.35, "erro": 0.035, "visao": 200.0, "calma": 190.0}
+}

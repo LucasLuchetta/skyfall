@@ -1,0 +1,17 @@
+name: Acordo de contribuição
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+permissions: {}
+jobs:
+  cla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confere se a caixa do CLA está marcada
+        env:
+          TEXTO: ${{ github.event.pull_request.body }}
+          AUTOR: ${{ github.event.pull_request.user.login }}
+          DONO: ${{ github.repository_owner }}
+        run: |
+          if [ "$AUTOR" = "$DONO" ] || printf '%s' "$TEXTO" | grep -qiE '^- \[x\] Li o \[CLA\].*cedo os direitos'; then echo "Aceito."; exit 0; fi
+          echo "::error::Marque a caixa do CLA na descrição do pull request."; exit 1

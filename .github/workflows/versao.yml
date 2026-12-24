@@ -1,0 +1,59 @@
+name: Gerar versão
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GODOT: 4.8-stable
+jobs:
+  exporta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confere se a etiqueta bate com a versão do jogo
+        if: startsWith(github.ref, 'refs/tags/')
+        run: grep -qF "config/version=\"${GITHUB_REF_NAME#v}\"" project.godot
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}
+      - name: Baixa o Godot e os modelos de exportação
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot/t && cd ~/godot
+          u=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -sSLfO $u/Godot_v${GODOT}_linux.x86_64.zip
+          curl -sSLf -o t.tpz $u/Godot_v${GODOT}_export_templates.tpz
+          curl -sSLfO $u/SHA512-SUMS.txt
+          grep -E "Godot_v${GODOT}_linux.x86_64.zip$" SHA512-SUMS.txt | sha512sum -c
+          echo "$(grep -E "Godot_v${GODOT}_export_templates.tpz$" SHA512-SUMS.txt | cut -d' ' -f1)  t.tpz" | sha512sum -c
+          unzip -q Godot_v${GODOT}_linux.x86_64.zip && mv Godot_v${GODOT}_linux.x86_64 godot
+          unzip -qj t.tpz templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d t
+          rm t.tpz *.zip
+      - name: Exporta
+        run: |
+          d=~/.local/share/godot/export_templates/$(cat ~/godot/t/version.txt); mkdir -p $d pronto; cp ~/godot/t/* $d/
+          ~/godot/godot --headless --path . --import > importa.txt 2>&1 || true
+          if grep -E "SCRIPT ERROR|Parse Error" importa.txt; then exit 1; fi
+          ~/godot/godot --headless --path . --export-release Windows pronto/Skyfall.exe
+          ~/godot/godot --headless --path . --export-release Linux pronto/Skyfall.x86_64
+          ls -la pronto; test $(stat -c %s pronto/Skyfall.exe) -gt 100000000
+      - name: Abre o jogo exportado e procura erros
+        run: |
+          timeout 60 pronto/Skyfall.x86_64 --headless --quit-after 90 > abre.txt 2>&1 || true
+          cat abre.txt | head -40
+          if grep -E "SCRIPT ERROR|Failed loading|Cannot open file" abre.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Skyfall
+          path: pronto/*
+          retention-days: 5
+      - name: Publica
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" pronto/Skyfall.exe pronto/Skyfall.x86_64 --title "Skyfall ${GITHUB_REF_NAME#v}" --generate-notes
