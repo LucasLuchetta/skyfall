@@ -39,6 +39,7 @@ const CREAM := Color(1.0, 0.94, 0.8)
 ## Encolhe o painel de comando a partir do meio da borda de baixo.
 ## Texto de jogo: fonte gorda com contorno escuro, centrado em 'at'.
 static func big(ci: CanvasItem, at: Vector2, s: String, px: int, col: Color = CREAM, outline: int = -1, align: int = 0) -> void:
+	s = SfTexto.t(s)
 	var f := title_font()
 	var wd := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var p := at + Vector2(-wd / 2.0 if align == 0 else (0.0 if align < 0 else -wd), px * 0.36)
@@ -82,6 +83,7 @@ static func key_tag(ci: CanvasItem, at: Vector2, s: String, on: bool = true, k: 
 
 ## Aviso curto numa placa que abre conforme o texto.
 static func notice(ci: CanvasItem, at: Vector2, s: String, col: Color = PALE, alpha: float = 1.0) -> void:
+	s = SfTexto.t(s)
 	var w := tag_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 56.0
 	var sb := nine("aviso", 26, 10)
 	sb.modulate_color = Color(1, 1, 1, alpha)
@@ -164,6 +166,7 @@ static func box(bg: Color, border: Color, radius: int = 10, width: int = 2, marg
 # --- moldura, disco e anel como textura: StyleBoxFlat, draw_circle e polígonos criam buffers novos na placa
 # a cada redesenho (o HUD inteiro chegou a custar 140 ms por quadro). Textura é gerada uma vez só.
 static var _nine: Dictionary = {}
+static var _round: Dictionary = {}
 
 static func frame(ci: CanvasItem, r: Rect2, bg: Color, border: Color, radius: int = 10, width: int = 2, _margin: int = 0, shadow: int = 0) -> void:
 	if r.size.x < 0.5 or r.size.y < 0.5:
@@ -202,6 +205,24 @@ static func frame(ci: CanvasItem, r: Rect2, bg: Color, border: Color, radius: in
 static func _sd(q: Vector2, half: float, radius: float) -> float:
 	var v := q.abs() - Vector2(half - radius, half - radius)
 	return v.max(Vector2.ZERO).length() + minf(maxf(v.x, v.y), 0.0) - radius
+
+## Disco (width 0) ou anel de raio r, com borda suave.
+static func disc(ci: CanvasItem, c: Vector2, r: float, col: Color, width: float = 0.0) -> void:
+	var rr := ceili(r)
+	var key := [rr, width]
+	if not _round.has(key):
+		var n := 2 * rr + 4
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length()
+				var a := clampf(rr - d + 0.5, 0.0, 1.0)
+				if width > 0.0:
+					a *= clampf(d - (rr - width) + 0.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		_round[key] = ImageTexture.create_from_image(img)
+	var h := (rr + 2.0) * r / rr
+	ci.draw_texture_rect(_round[key], Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0), false, col)
 
 static func tri(ci: CanvasItem, a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
 	ci.draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([col, col, col]), PackedVector2Array())

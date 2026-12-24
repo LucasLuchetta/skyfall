@@ -31,6 +31,8 @@ var baus: Array[SfBau] = []
 var balas: Array[Dictionary] = []
 var minas: Array[Dictionary] = []
 var fila: Array[Dictionary] = []       ## foguetes que ainda vão sair
+var dragoes: Array[Dictionary] = []    ## Dragões de Fogo voando: {pos, vel, vida, de, h, ja}
+var _sem_carga := false                ## dano de especial não enche especial
 var mapa: Dictionary
 var raio_mapa := 1000.0
 var alt_max := 600.0
@@ -371,6 +373,7 @@ func _tempestade(dt: float) -> void:
 		fase_t -= dt
 		if fechando:
 			var f := clampf(1.0 - fase_t / (float(fs[fase]["fecha"]) * ritmo), 0.0, 1.0)
+			f = lerpf(f, f * f * (3.0 - 2.0 * f), 0.8)      # arranca e para devagar
 			olho = _de_olho.lerp(prox_olho, f)
 			olho_raio = lerpf(_de_raio, float(fs[fase]["raio"]) * raio_mapa, f)
 			chao = lerpf(_de_chao, float(fs[fase]["chao"]) * alt_max, f)
@@ -438,6 +441,7 @@ func passo(ordens: Array, dt: float) -> void:
 	_cascos()
 	_balas(dt)
 	_minas(dt)
+	_dragoes(dt)
 	var e := equipes_vivas()
 	if e.size() <= 1:
 		fim = true
@@ -477,14 +481,20 @@ func _navio(n: SfNavio, o: SfComando, dt: float) -> void:
 		_habilidade(n, "h1")
 	if o.h2 and n.espera["h2"] <= 0.0:
 		_habilidade(n, "h2")
+	n.especial = minf(1.0, n.especial + float(d["especial"]["por_seg"]) * dt)
+	if o.h3 and n.especial >= 1.0:
+		_habilidade(n, "h3")
+	_em_curso(n, dt)
 	_segurar(n, o, dt)
 	_saquear(n, o, dt)
 
 func _relogios(n: SfNavio, dt: float) -> void:
 	n.ant = n.pos
 	n.rumo_ant = n.rumo
+	n.rajada_t -= dt
+	var raj := float(n.c["h3"].get("recarga_x", 1.0)) if n.rajada_t > 0.0 else 1.0
 	for k: String in n.espera:
-		n.espera[k] = maxf(0.0, n.espera[k] - dt)
+		n.espera[k] = maxf(0.0, n.espera[k] - dt * (raj if k[0] != "h" else 1.0))
 	n.fora_combate += dt
 	n.lento_t -= dt
 	n.impulso_t -= dt
@@ -504,6 +514,8 @@ func _mover(n: SfNavio, o: SfComando, dt: float) -> void:
 	if n.impulso_t > 0.0:
 		k *= 1.0 + n.impulso
 	k *= 1.0 - float(nv["subida_freio"]) * clampf(absf(n.subir) / n.subida, 0.0, 1.0)      # mudar de altura custa velocidade: não serve para fugir
+	var av: Array = nv["avaria"]      # casco muito ferido navega mais devagar: quem está ganhando consegue terminar
+	k *= 1.0 - float(av[1]) * clampf((float(av[0]) - n.fracao()) / (float(av[0]) - 0.1), 0.0, 1.0)
 	var quer := clampf(o.frente, -1.0, 1.0) * n.vel_max * k
 	if quer < 0.0:
 		quer *= float(nv["re"])
@@ -537,7 +549,7 @@ func _segurar(n: SfNavio, o: SfComando, dt: float) -> void:
 			if n.firme_t > 0.0 or n.carga >= 1.0:
 				n.firme_t += dt
 			if n.firme_t < float(tr["cansa_seg"]):
-				n.carga = minf(1.0, n.carga + dt / float(tr["carga_seg"]) * firmeza(n, n.alvo))
+				n.carga = minf(1.0, n.carga + dt / float(tr["carga_seg"]) * firmeza(n, n.alvo) * (float(n.c["h3"].get("mira_x", 1.0)) if n.rajada_t > 0.0 else 1.0))
 			else:      # segurar demais cansa a mira
 				n.carga = maxf(float(tr["cansa_min"]), n.carga - dt * 0.8)
 	elif n.carga > 0.0:
@@ -773,9 +785,9 @@ func _da_salva(s: Dictionary) -> void:
 	var a: Dictionary = s["arma"]
 	_ordem_bala = s["ordem"]
 	var firme: float = s["carga"]
-	if s["perfeito"] and not a.has("guia"):      # mira firme: a bala corrige um pouco o caminho
+	if not a.has("guia"):      # quanto mais firme a mira, mais a bala acompanha quem faz curva; no momento perfeito, mais ainda
 		a = a.duplicate()
-		a["guia"] = float(d["tiro"]["carga_guia"])
+		a["guia"] = float(d["tiro"]["carga_guia"]) if s["perfeito"] else float(d["tiro"]["trava_guia"]) * firme * firme
 	_bala(n, n.pos + n.frente() * o.x + Vector3(0, o.y, 0) + n.direita() * o.z, s["alvo"], a, s["dano"], s["longe"], dispersao(n, s["lado"], firme))
 	_ordem_bala = 0
 
@@ -865,9 +877,12 @@ func _impacto(b: Dictionary, a: Variant) -> void:
 func ferir(a: Variant, dano: float, de: SfNavio, mudo: bool = false) -> float:
 	if not a.vivo or dano <= 0.0:
 		return 0.0
+	if de and not de.humano:      # os bots batem mais fraco que gente
+		dano *= float(d["bots"]["dano"])
 	if a is SfFera:
 		a.casco -= dano
 		if de:
+			_encher(de, dano * float(d["especial"]["fera"]))
 			a.alvo = de
 			de.fora_combate = 0.0
 		if a.casco <= 0.0:
@@ -896,6 +911,8 @@ func ferir(a: Variant, dano: float, de: SfNavio, mudo: bool = false) -> float:
 	if de:
 		n.ultimo_agressor = de
 		de.dano_feito += dano
+		_encher(de, dano)
+		_encher(n, dano * float(d["especial"]["levado"]))
 		de.fora_combate = 0.0
 	if de and n.firme_t <= 0.0:      # levar tiro sacode a mira
 		n.carga = maxf(0.0, n.carga - dano * float(d["tiro"]["trava_golpe"]))
@@ -903,6 +920,10 @@ func ferir(a: Variant, dano: float, de: SfNavio, mudo: bool = false) -> float:
 	if n.casco <= 0.0:
 		_afundar(n)
 	return dano
+
+func _encher(n: SfNavio, dano: float) -> void:
+	if not _sem_carga and not replica:
+		n.especial = minf(1.0, n.especial + dano / float(d["especial"]["dano_cheio"]))
 
 func _afundar(n: SfNavio) -> void:
 	n.lugar_final = equipes_vivas().size()
@@ -945,15 +966,47 @@ func _habilidade(n: SfNavio, qual: String) -> void:
 		"remendo":
 			n.casco = minf(n.casco_max, n.casco + n.casco_max * float(h["cura"]))
 			n.lento_t = 0.0
-		"escudo":
+		"arpeu":
+			var a: SfNavio = _presa(n, h)
+			if a == null:
+				return
+			a.atrasar(float(h["lento"]), float(h["seg"]))
+			a.puxao += (n.pos - a.pos) * float(h["puxa"])
+			a.oculto_t = 0.0
+			acertou.emit(a, a.pos, ferir(a, float(h["dano"]), n), 0, n)
+			info["alvo"] = a
+		"rouba_almas":
+			var a: SfNavio = _presa(n, h)
+			if a == null:
+				return
+			n.alma = {"alvo": a, "t": float(h["seg"]), "prox": 0.0}
+			info["alvo"] = a
+		"rajada":
+			n.rajada_t = float(h["seg"])
+			for k: String in ["bombordo", "estibordo", "proa"]:
+				n.espera[k] = 0.0
+		"escudo_frota":
+			info["presos"] = []
 			for m in navios:
 				if m.vivo and m.equipe == n.equipe and m.pos.distance_to(n.pos) < float(h["raio"]):
 					m.escudo = float(h["absorve"])
 					m.escudo_t = float(h["seg"])
+					info["presos"].append(m)
+			n.estouro_t = float(h["seg"])
+		"dragao_fogo":      # sai para onde o alvo vai estar; sem alvo, reto pela proa
+			var v := n.frente()
+			if n.alvo != null and n.pos.distance_to(n.alvo.pos) < float(h["alcance"]):
+				var q: Vector3 = n.alvo.pos
+				for i in 3:
+					q = n.alvo.pos + n.alvo.vel * (n.pos.distance_to(q) / float(h["vel"]))
+				v = (q - n.pos).normalized()
+			v *= float(h["vel"])
+			dragoes.append({"pos": n.pos, "vel": v, "vida": float(h["alcance"]) / float(h["vel"]), "de": n, "h": h, "ja": []})
+			info["vel"] = v
 		"foguetorio":
 			if n.alvo == null or n.pos.distance_to(n.alvo.pos) > float(h["alcance"]):
 				if n.humano:
-					aviso.emit("Sem alvo ao alcance do Foguetório.", n)
+					aviso.emit("Sem alvo ao alcance.", n)
 				return
 			for i in int(h["tiros"]):
 				fila.append({"de": n, "alvo": n.alvo, "t": float(h["seg"]) * i / int(h["tiros"]), "dano": float(h["dano"]) * n.dano_k, "lado": 2.0 if i % 2 else -2.0})
@@ -967,10 +1020,68 @@ func _habilidade(n: SfNavio, qual: String) -> void:
 					m.atrasar(float(h["lento"]), float(h["seg"]))
 					m.puxao += (n.pos - m.pos) * 0.6
 					m.oculto_t = 0.0
-					ferir(m, float(h["dano"]), n)
+					_sem_carga = true
+					acertou.emit(m, m.pos, ferir(m, float(h["dano"]), n), 3, n)
+					_sem_carga = false
 					info["presos"].append(m)
-	n.espera[qual] = float(h["recarga"])
+	if qual == "h3":
+		n.especial = 0.0
+	else:
+		n.espera[qual] = float(h["recarga"])
 	habilidade.emit(n, h["id"], info)
+
+## O navio na mira, se a habilidade alcança.
+func _presa(n: SfNavio, h: Dictionary) -> SfNavio:
+	var a := n.alvo as SfNavio
+	if a != null and a.vivo and n.pos.distance_to(a.pos) < float(h["alcance"]):
+		return a
+	if n.humano:
+		aviso.emit("Sem alvo ao alcance.", n)
+	return null
+
+## Habilidades que duram: a alma sendo sugada e o escudo que explode no fim.
+func _em_curso(n: SfNavio, dt: float) -> void:
+	if not n.alma.is_empty():
+		var h: Dictionary = n.c["h2"]
+		var a: SfNavio = n.alma["alvo"]
+		n.alma["t"] -= dt
+		n.alma["prox"] -= dt
+		if not a.vivo or n.alma["t"] <= 0.0 or n.pos.distance_to(a.pos) > float(h["solta"]):
+			n.alma = {}
+			habilidade.emit(n, "alma_fim", {})
+		elif n.alma["prox"] <= 0.0:
+			n.alma["prox"] += float(h["cada"])
+			var feito := ferir(a, float(h["dano"]), n)
+			n.casco = minf(n.casco_max, n.casco + feito * float(h["cura"]))
+	if n.estouro_t > 0.0:
+		n.estouro_t -= dt
+		if n.estouro_t <= 0.0:
+			var h: Dictionary = n.c["h3"]
+			habilidade.emit(n, "escudo_estouro", {})
+			_sem_carga = true
+			for m in navios:
+				var v := m.pos - n.pos
+				if m.vivo and m.equipe != n.equipe and v.length() < float(h["raio_estouro"]):
+					m.puxao += v.normalized() * float(h["empurra"])
+					acertou.emit(m, m.pos, ferir(m, float(h["dano"]), n), 2, n)
+			_sem_carga = false
+
+func _dragoes(dt: float) -> void:
+	for i in range(dragoes.size() - 1, -1, -1):
+		var g := dragoes[i]
+		g["pos"] += g["vel"] * dt
+		g["vida"] -= dt
+		var de: SfNavio = g["de"]
+		var h: Dictionary = g["h"]
+		_sem_carga = true
+		for o: Variant in _todos_l:
+			if o.vivo and o.equipe != de.equipe and not o in g["ja"] and o.pos.distance_to(g["pos"]) < float(h["raio"]) + o.raio:
+				g["ja"].append(o)
+				o.atrasar(float(h["lento"]), float(h["seg"]))
+				acertou.emit(o, o.pos, ferir(o, float(h["dano"]), de), 2, de)
+		_sem_carga = false
+		if g["vida"] <= 0.0:
+			dragoes.remove_at(i)
 
 func _minas(dt: float) -> void:
 	for i in range(minas.size() - 1, -1, -1):

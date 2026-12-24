@@ -311,6 +311,8 @@ func _viver(e: Array) -> void:
 				x["alvo"] = _navio(e[3]["alvo"])
 			if e[3].has("presos"):
 				x["presos"] = (e[3]["presos"] as Array).map(_navio).filter(func(m: SfNavio) -> bool: return m != null)
+			if e[3].get("vel") is Vector3:
+				x["vel"] = e[3]["vel"]
 			if n:
 				p.habilidade.emit(n, str(e[2]), x)
 		E.BAU:

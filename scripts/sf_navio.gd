@@ -60,6 +60,10 @@ var escudo_t := 0.0
 var guarda_t := 0.0
 var oculto_t := 0.0
 var bote := 0.0                  ## dano extra da próxima salva, ao sair da neblina
+var especial := 0.0              ## carga do especial, 0 a 1
+var rajada_t := 0.0              ## canhões disparados sem parar
+var estouro_t := 0.0             ## o escudo da frota explode quando isto acaba
+var alma := {}                   ## rouba-almas em curso: {alvo, t, prox}
 var puxao := Vector3.ZERO
 var vento := Vector3.ZERO        ## empurrão da corrente
 var procura := 0
@@ -178,19 +182,19 @@ func item_em(l: String) -> Dictionary:
 ## O navio em números que dá para ler: nome -> [valor, unidade, +1 se mais é melhor]. Só entra o que existe.
 func numeros() -> Dictionary:
 	var o := {}
-	for l: Array in [["bordo", "dos lados"], ["proa", "da frente"]]:
+	for l: Array in [["bordo", SfTexto.t("dos lados")], ["proa", SfTexto.t("da frente")]]:
 		if armas[l[0]] != "":
 			var a: Dictionary = SfDados.d["armas"][armas[l[0]]]
 			var q := int(a["balas"]) + ceili(int(a["balas"]) * 0.5 * balas_extra)
-			o["Dano %s" % l[1]] = [q * float(a["dano"]) * dano_k * (1.0 + float(SfDados.d["grau_dano"]) * (int(graus[l[0]]) - 1)) / (float(a["recarga"]) * recarga_k), " por segundo", 1]
-			o["Alcance %s" % l[1]] = [alcance(l[0]), " m", 1]
+			o[SfTexto.t("Dano %s") % l[1]] = [q * float(a["dano"]) * dano_k * (1.0 + float(SfDados.d["grau_dano"]) * (int(graus[l[0]]) - 1)) / (float(a["recarga"]) * recarga_k), SfTexto.t(" por segundo"), 1]
+			o[SfTexto.t("Alcance %s") % l[1]] = [alcance(l[0]), " m", 1]
 	o["Vida"] = [casco_max, "", 1]
 	o["Dano bloqueado"] = [armadura * 100.0, "%", 1]
 	o["Velocidade"] = [vel_max, " m/s", 1]
 	o["Aceleração"] = [acel, "", 1]
-	o["Giro"] = [rad_to_deg(giro_max), "° por segundo", 1]
+	o["Giro"] = [rad_to_deg(giro_max), SfTexto.t("° por segundo"), 1]
 	o["Subida"] = [subida, " m/s", 1]
-	o["Conserto sozinho"] = [regen * casco_max, " por segundo", 1]
+	o["Conserto sozinho"] = [regen * casco_max, SfTexto.t(" por segundo"), 1]
 	o["Tempo de saque"] = [float(SfDados.d["saque"]["seg"]) / saque_k, " s", -1]
 	o["Sucata por baú"] = [sucata_k * 100.0, "%", 1]
 	o["Dano da tempestade"] = [tempestade_k * 100.0, "%", -1]

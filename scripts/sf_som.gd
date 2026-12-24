@@ -13,6 +13,7 @@ var _temp: AudioStreamPlayer
 var _raio := 6.0
 
 func montar(j: Node3D) -> void:
+	_eu = self
 	jogo = j
 	for k in 22:
 		var a := AudioStreamPlayer3D.new()
@@ -26,6 +27,10 @@ func montar(j: Node3D) -> void:
 	_vento = _laco("vento")
 	_temp = _laco("tempestade")
 	mudar(mudo)
+	(jogo.mundo as SfMundo).relampago.connect(func(onde: Vector3) -> void:
+		var cam := get_viewport().get_camera_3d()
+		var q := cam.position.distance_to(onde) if cam else 400.0
+		get_tree().create_timer(clampf(q / 700.0, 0.05, 1.4)).timeout.connect(func() -> void: tocar("trovao%d" % (randi() % 2), lerpf(-7.0, -21.0, clampf(q / 1100.0, 0.0, 1.0)), randf_range(0.75, 1.05))))
 	var p: SfPartida = jogo.p
 	var eu: SfNavio = jogo.eu
 	p.atirou.connect(func(b: Dictionary) -> void:
@@ -45,6 +50,11 @@ func montar(j: Node3D) -> void:
 	p.habilidade.connect(func(n: SfNavio, id: String, _x: Dictionary) -> void:
 		if n == eu and id == "perfeito":
 			tocar("tambor", -7.0, 1.5)
+		match id:
+			"dragao_fogo": em("trovao1", n.pos, 5.0, 0.7)
+			"correntes", "arpeu": em("impacto0", n.pos, 4.0, 0.7)
+			"escudo_estouro": em("trovao0", n.pos, 4.0, 1.2)
+			"rajada", "escudo_frota": em("tambor", n.pos, 2.0, 0.8)
 		if n == eu and id == "melhoria":
 			tocar("melhoria", -7.0))
 	p.aviso.connect(func(_s: String, de: SfNavio) -> void:
@@ -62,6 +72,11 @@ func _laco(nome: String) -> AudioStreamPlayer:
 	add_child(a)
 	a.play()
 	return a
+
+static var _eu: SfSom
+static func pronto() -> void:
+	if is_instance_valid(_eu):
+		_eu.tocar("melhoria", -6.0, 1.3)
 
 static func mudar(m: bool) -> void:
 	mudo = m
@@ -94,12 +109,12 @@ func _process(dt: float) -> void:
 	var p: SfPartida = jogo.p
 	var v := clampf(n.vel.length() / 40.0, 0.0, 1.3)
 	if jogo.abertura:
-		v = 1.5
-	_vento.volume_db = lerpf(_vento.volume_db, linear_to_db(0.05 + 0.28 * v * v), 1.0 - exp(-3.0 * dt))
-	_vento.pitch_scale = lerpf(_vento.pitch_scale, 0.8 + 0.35 * v, 1.0 - exp(-2.0 * dt))
+		v = 0.45
+	_vento.volume_db = lerpf(_vento.volume_db, linear_to_db(0.03 + 0.13 * v * v), 1.0 - exp(-3.0 * dt))
+	_vento.pitch_scale = lerpf(_vento.pitch_scale, 0.9 + 0.12 * v, 1.0 - exp(-2.0 * dt))
 	var perto := 1.0 - clampf((p.olho_raio - Vector2(n.pos.x, n.pos.z).distance_to(p.olho)) / 320.0, 0.0, 1.0) if p.fase > 0 or p.fechando else 0.0
 	_temp.volume_db = lerpf(_temp.volume_db, linear_to_db(0.002 + 0.75 * perto), 1.0 - exp(-2.0 * dt))
-	_raio -= dt * (0.25 + perto * 1.6)
+	_raio -= dt * (0.25 + perto * 1.6) * (0.0 if p.fechando else 1.0)      # fechando, o trovão acompanha o relâmpago que se vê
 	if _raio <= 0.0 and (p.fase > 0 or p.fechando):
 		_raio = randf_range(4.0, 9.0)
 		tocar("trovao%d" % (randi() % 2), -20.0 + 15.0 * perto, randf_range(0.8, 1.1))

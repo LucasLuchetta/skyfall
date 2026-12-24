@@ -31,7 +31,11 @@ for _ in range(26): p = int(F * r.uniform(.1, 1.7)); n = int(F * .05); x[p:p + n
 grava('explosao', eco(x, .8, .3))
 for i in range(2):
     s = 5.0; m = np.clip(filtro(rui(s), 0, 5) * 6 + .6, 0, 2); grava(f'trovao{i}', filtro(rui(s), 22, 240 + i * 120) * m * env(s, .05 + i * .3, 1.5) * 5 + filtro(rui(s), 400, 3000) * env(s, .002, .12) * (1 - i))
-m = filtro(rui(9), 0, .5); m = .65 + .35 * m / np.abs(m).max(); grava('vento', laco((filtro(rui(9), 120, 620) + filtro(rui(9), 700, 1500) * .22) * m, 1.5), .7, True)
+_g = r; r = np.random.default_rng(21)      # vento próprio: não muda os outros sons
+def rosa(s, lo, hi): x = np.fft.rfft(rui(s)); f = np.fft.rfftfreq(int(F * s), 1 / F); return filtro(np.fft.irfft(x / np.maximum(f, 40) ** .8, int(F * s)), lo, hi)      # grave e macio, sem chiado
+def lento(s, hz): m = filtro(rui(s), 0, hz); m -= m.min(); return m / m.max()
+a = rosa(16, 90, 260); b = rosa(16, 240, 620); a /= np.abs(a).max(); b /= np.abs(b).max()
+grava('vento', laco(a * (.55 + .45 * lento(16, .25)) + b * .8 * lento(16, .18) ** 2, 3), .6, True); r = _g; [rui(9) for _ in range(3)]
 m = filtro(rui(9), 0, .8); m = .6 + .4 * m / np.abs(m).max(); grava('tempestade', laco(filtro(rui(9), 25, 260) * m + filtro(rui(9), 300, 900) * .1, 1.5), .8, True)
 def sino(fs, s, d): t = t_(s); return sum(np.sin(2 * np.pi * f * t) * np.exp(-t / (d / (1 + i * .5))) / (1 + i * .6) for i, f in enumerate(fs)) * np.minimum(t / .002, 1)
 x = np.zeros(int(F * 1.3))

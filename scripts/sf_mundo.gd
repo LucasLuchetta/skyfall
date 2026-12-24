@@ -9,9 +9,6 @@ var _baus := {}
 var _facho := {}
 var _t := 0.0
 var _forca := 0.12
-var _rolos: MultiMeshInstance3D      ## nuvens que rolam na frente da muralha, só perto da câmera
-const ROLOS := 72
-const ANEL := 80      ## rolos no pé da muralha, em toda a volta: escondem a emenda com o piso
 
 func montar(partida: SfPartida) -> void:
 	p = partida
@@ -44,7 +41,6 @@ func montar(partida: SfPartida) -> void:
 		_ilha(i)
 	_correntes()
 	_muralha()
-	_fazer_rolos()
 	for b in p.baus:
 		bau(b)
 	p.bau_novo.connect(bau)
@@ -218,18 +214,37 @@ func _mat_tempestade(tampa: float) -> ShaderMaterial:
 	m.render_priority = 2
 	return m
 
+## Tubo de raio 1 com UV: a forma toda é feita em sf_muralha.gdshader.
 func _muralha() -> void:
+	const VOLTA := 420
+	const ALTO := 26
+	var vs := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for y in ALTO + 1:
+		for x in VOLTA + 1:
+			var a := TAU * x / VOLTA
+			vs.append(Vector3(cos(a), float(y) / ALTO, sin(a)))
+			uvs.append(Vector2(float(x) / VOLTA, float(y) / ALTO))
+			if x < VOLTA and y < ALTO:
+				var k := y * (VOLTA + 1) + x
+				idx.append_array([k, k + 1, k + VOLTA + 1, k + 1, k + VOLTA + 2, k + VOLTA + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var malha := ArrayMesh.new()
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_muro = MeshInstance3D.new()
 	_muro.name = "muro"
-	var c := CylinderMesh.new()
-	c.top_radius = 1.0
-	c.bottom_radius = 1.0
-	c.height = 1.0
-	c.cap_top = false
-	c.cap_bottom = false
-	c.radial_segments = 96
-	_muro.mesh = c
-	_muro.material_override = _mat_tempestade(0.0)
+	_muro.mesh = malha
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/sf_muralha.gdshader")
+	m.set_shader_parameter("noise_tex", WorldBuilder.noise_texture())
+	m.set_shader_parameter("cloud", load("res://assets/textures/nuvem/nuvem.png"))
+	m.set_shader_parameter("sol", WorldBuilder.sun.global_basis.z)
+	_muro.material_override = m
 	add_child(_muro)
 	for k in 2:
 		var t := MeshInstance3D.new()
@@ -243,6 +258,62 @@ func _muralha() -> void:
 	for g: MeshInstance3D in [_muro] + _tampas:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		g.extra_cull_margin = 16000.0
+	_faisca = MeshInstance3D.new()
+	_faisca.name = "faisca"
+	_faisca.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fm.disable_fog = true
+	_faisca.material_override = fm
+	add_child(_faisca)
+	# chuva deitada pelo vento, só em volta da câmera e só dentro da tempestade
+	_chuva = GPUParticles3D.new()
+	_chuva.name = "chuva"
+	_chuva.amount = 260
+	_chuva.lifetime = 0.55
+	_chuva.local_coords = false
+	_chuva.emitting = false
+	_chuva.visibility_aabb = AABB(Vector3(-80, -80, -80), Vector3(160, 160, 160))
+	var pm2 := ParticleProcessMaterial.new()
+	pm2.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm2.emission_box_extents = Vector3(34, 16, 34)
+	pm2.direction = Vector3(0.75, -1.0, 0.3)
+	pm2.spread = 3.0
+	pm2.initial_velocity_min = 55.0
+	pm2.initial_velocity_max = 75.0
+	pm2.gravity = Vector3.ZERO
+	pm2.particle_flag_align_y = true
+	_chuva.process_material = pm2
+	var qr := QuadMesh.new()
+	qr.size = Vector2(0.05, 3.4)
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_color = Color(0.72, 0.78, 1.0, 0.34)
+	rm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	rm.disable_fog = true
+	qr.material = rm
+	_chuva.draw_pass_1 = qr
+	_chuva.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_chuva)
+	_bolha = MeshInstance3D.new()
+	_bolha.name = "bolha"
+	var es := SphereMesh.new()
+	es.radius = 1.0
+	es.height = 2.0
+	es.radial_segments = 32
+	es.rings = 16
+	_bolha.mesh = es
+	var bm := ShaderMaterial.new()
+	bm.shader = preload("res://shaders/sf_dentro.gdshader")
+	bm.set_shader_parameter("noise_tex", WorldBuilder.noise_texture())
+	_bolha.material_override = bm
+	_bolha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bolha.visible = false
+	add_child(_bolha)
 
 func bau(b: SfBau) -> void:
 	var n := Node3D.new()
@@ -281,92 +352,129 @@ func bau(b: SfBau) -> void:
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(f)
 
-## Rolos presos à muralha por ângulo: ao longe ela é uma parede lisa, de perto é uma avalanche de nuvem que avança.
-func _fazer_rolos() -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var qm := QuadMesh.new()
-	qm.size = Vector2(2, 2)
-	mm.mesh = qm
-	mm.instance_count = ROLOS + ANEL
-	var m := ShaderMaterial.new()
-	m.shader = Shader.new()      # sem a névoa do ar: longe, ela pintava a tempestade de azul-claro
-	m.shader.code = (load("res://shaders/storm_puff.gdshader") as Shader).code.replace("shadows_disabled;", "shadows_disabled, fog_disabled;")
-	m.set_shader_parameter("noise_tex", WorldBuilder.noise_texture())
-	m.set_shader_parameter("cloud", load("res://assets/textures/nuvem/nuvem.png"))
-	m.set_shader_parameter("top_color", Color(0.42, 0.35, 0.64))
-	m.set_shader_parameter("mid_color", Color(0.22, 0.16, 0.4))
-	m.set_shader_parameter("bottom_color", Color(0.06, 0.04, 0.15))
-	m.set_shader_parameter("volume", 0.8)
-	m.set_shader_parameter("calma", 0.4)
-	m.set_shader_parameter("flash_radius", 170.0)
-	m.render_priority = 3
-	_rolos = MultiMeshInstance3D.new()
-	_rolos.name = "rolos"
-	_rolos.multimesh = mm
-	_rolos.material_override = m
-	_rolos.extra_cull_margin = 16000.0
-	_rolos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_rolos)
+## Relâmpago na face da muralha, do lado que a câmera vê: um traço quebrado com ramos, feito uma vez por raio.
+var _faisca: MeshInstance3D
+var _chuva: GPUParticles3D
+var _bolha: MeshInstance3D
+var _luz := 0.0
+var _prox_raio := 2.0
+signal relampago(onde: Vector3)
+func _relampejar(cam: Camera3D) -> void:
+	var v := -cam.global_basis.z
+	var a := atan2(v.z, v.x) + randf_range(-0.6, 0.6)
+	# onde a vista bate na muralha
+	var c := Vector2(cam.position.x, cam.position.z) - _olho
+	var u := Vector2.from_angle(a)
+	var b := c.dot(u)
+	var disc := b * b - c.length_squared() + _raio * _raio
+	var q := c + u * (-b + sqrt(maxf(disc, 0.0)))
+	_raio_em = Vector3(_olho.x + q.x, cam.position.y + randf_range(-40.0, 90.0), _olho.y + q.y)
+	_luz = 1.0
+	relampago.emit(_raio_em)
+	var im := SurfaceTool.new()
+	im.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var para_ca := (cam.position - _raio_em).normalized()
+	var lado := Vector3.UP.cross(para_ca).normalized()
+	var de := _raio_em + para_ca * 45.0 + Vector3(0, 150.0, 0)
+	_traco(im, de, Vector3.DOWN, 300.0, clampf(cam.position.distance_to(de) * 0.006, 0.5, 4.0), lado, 2)
+	_faisca.mesh = im.commit()
 
-func _mover_rolos(r: float) -> void:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var d := Vector2(cam.position.x, cam.position.z) - p.olho
-	_rolos.visible = _forca > 0.3 and r > 25.0
-	if not _rolos.visible:
-		return
-	for i in ANEL:
-		var u := float(hash(i) % 1000) / 1000.0
-		var a := (i + u * 0.7) * TAU / ANEL + _t * 0.006
-		var s := clampf(r * 0.085, 7.0, 130.0) * (0.8 + u * 0.5)
-		_rolos.multimesh.set_instance_transform(ROLOS + i, Transform3D(Basis.from_scale(Vector3(s * 1.3, s * 0.75, s)), Vector3(p.olho.x + cos(a) * (r - s * 0.25), maxf(p.chao, 0.0) + s * 0.18 * sin(u * 40.0), p.olho.y + sin(a) * (r - s * 0.25))))
-	if absf(r - d.length()) > 700.0 or r < 60.0:
-		for i in ROLOS:
-			_rolos.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-		return
-	var passo := 62.0 / r
-	var meio := roundi(d.angle() / passo)
-	for i in ROLOS:
-		var col := i / 4
-		var k := meio + col - ROLOS / 8
-		var h := hash(k * 4 + i % 4)
-		var u := float(h % 1000) / 1000.0
-		var w := float(h / 1000 % 1000) / 1000.0
-		var a := (k + u * 0.8) * passo
-		var s := lerpf(38.0, 72.0, w) * clampf(r / 260.0, 0.35, 1.0)
-		var q := r + 14.0 + s * 0.25 + sin(_t * 0.5 + u * TAU) * 7.0
-		var y := cam.position.y + (i % 4 - 1.6) * 58.0 + (u - 0.5) * 40.0
-		_rolos.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s * 1.25, s, s)), Vector3(p.olho.x + cos(a) * q, y, p.olho.y + sin(a) * q)))
-	# relâmpago dentro da nuvem
-	var m := _rolos.material_override as ShaderMaterial
-	var ciclo := int(_t / 1.7)
-	var h2 := float(hash(ciclo) % 1000) / 1000.0
-	var a2 := d.angle() + (h2 - 0.5) * 420.0 / r
-	m.set_shader_parameter("flash_pos", Vector3(p.olho.x + cos(a2) * r, cam.position.y + (h2 - 0.4) * 90.0, p.olho.y + sin(a2) * r))
-	m.set_shader_parameter("flash", maxf(0.0, 1.0 - fmod(_t, 1.7) * 3.5) * (2.6 if p.fechando else 1.2))
+func _traco(im: SurfaceTool, p0: Vector3, dir: Vector3, comp: float, larg: float, lado: Vector3, ramos: int) -> void:
+	var n := maxi(4, int(comp / 16.0))
+	var a := p0
+	for i in n:
+		var d := (dir + lado * randf_range(-0.75, 0.75)).normalized()
+		var b := a + d * comp / n
+		var l0 := larg * (1.0 - float(i) / n * 0.75)
+		var l1 := larg * (1.0 - float(i + 1) / n * 0.75)
+		var x := d.cross(lado.cross(Vector3.UP)).normalized()
+		for v: Vector3 in [a - x * l0, a + x * l0, b + x * l1, a - x * l0, b + x * l1, b - x * l1]:
+			im.add_vertex(v)
+		if ramos > 0 and randf() < 0.28:
+			_traco(im, b, (dir + lado * [-1.0, 1.0].pick_random() * randf_range(0.6, 1.2)).normalized(), comp * randf_range(0.2, 0.4), l1 * 0.55, lado, ramos - 1)
+		a = b
+
+# o que se desenha entre dois passos da regra: sem isto a muralha anda aos soquinhos
+var _pt := -1.0
+var _de := [Vector2.ZERO, 0.0, 0.0, 0.0]
+var _ate := [Vector2.ZERO, 0.0, 0.0, 0.0]
+var _olho := Vector2.ZERO
+var _raio := 1000.0
+var _raio_em := Vector3(0, -999, 0)
+var _giro := 0.0
+var _dentro := 0.0
+var _ar := 0.0      ## o quanto a neblina já virou a de dentro
 
 func desenhar(dt: float) -> void:
 	_t += dt
-	var alto := p.alt_max * 1.7
-	var r := maxf(p.olho_raio, 0.5)
-	_forca = move_toward(_forca, 1.0 if p.fase > 0 or p.fechando else 0.12, dt * 0.25)      # só ganha corpo quando começa a fechar
-	_muro.position = Vector3(p.olho.x, alto * 0.5 - 80.0, p.olho.y)
-	_muro.scale = Vector3(r, alto, r)
+	if p.t != _pt:
+		_de = _ate if _pt >= 0.0 else [p.olho, p.olho_raio, p.chao, p.teto]
+		_ate = [p.olho, p.olho_raio, p.chao, p.teto]
+		_pt = p.t
+	var fr := Engine.get_physics_interpolation_fraction()
+	_olho = (_de[0] as Vector2).lerp(_ate[0], fr)
+	_raio = maxf(lerpf(_de[1], _ate[1], fr), 0.5)
+	var r := _raio
+	var ativa := p.fase > 0 or p.fechando
+	_forca = move_toward(_forca, 1.0 if ativa else 0.12, dt * 0.16)      # ergue-se do mar de nuvens quando começa a fechar
+	_giro += dt * lerpf(5.0, 17.0 if p.fechando else 10.0, _forca) / maxf(r, 60.0)
+	var cam := get_viewport().get_camera_3d()
+	var fora := 0.0
+	if cam:
+		fora = Vector2(cam.position.x, cam.position.z).distance_to(_olho) - r
+	_dentro = lerpf(_dentro, smoothstep(-45.0, 25.0, fora) if ativa else 0.0, 1.0 - exp(-4.0 * dt))
+	_luz = maxf(0.0, _luz - dt * 2.6)
+	_prox_raio -= dt * (1.0 if p.fechando else 0.45)
+	if cam and ativa and _prox_raio <= 0.0 and _forca > 0.5:
+		_prox_raio = randf_range(1.4, 4.2)
+		_relampejar(cam)
+	var pisca := _luz * _luz * (0.55 + 0.45 * sin(_luz * 34.0))      # treme antes de apagar
+	_faisca.visible = _luz > 0.35 and _dentro < 0.5
+	(_faisca.material_override as StandardMaterial3D).albedo_color = Color(0.8, 0.86, 1.0, clampf(pisca * 1.6, 0.0, 1.0))
+	_muro.position = Vector3(_olho.x, 0.0, _olho.y)
+	var mm := _muro.material_override as ShaderMaterial
+	mm.set_shader_parameter("raio", r)
+	mm.set_shader_parameter("forca", smoothstep(0.0, 1.0, _forca))
+	mm.set_shader_parameter("alto", p.alt_max * 1.7)
+	mm.set_shader_parameter("giro", _giro)
+	mm.set_shader_parameter("dentro", _dentro)
+	mm.set_shader_parameter("fechando", move_toward(float(mm.get_shader_parameter("fechando")) if mm.get_shader_parameter("fechando") != null else 0.0, float(p.fechando), dt * 0.5))
+	mm.set_shader_parameter("raio_em", Vector4(_raio_em.x, _raio_em.y, _raio_em.z, pisca * 1.5))
+	if cam:
+		_chuva.global_position = cam.global_position - cam.global_basis.z * 22.0 + Vector3(0, 14, 0)
+	_chuva.emitting = _dentro > 0.25
+	# dentro da tempestade o ar escurece e a vista encurta
+	var e := WorldBuilder.env
+	# cada mudança na neblina refaz o reflexo do céu inteiro (uns 25 ms): só em degraus, nunca a cada quadro
+	var ponta := 0.0 if _dentro < 0.02 else (1.0 if _dentro > 0.98 else _dentro)
+	if absf(ponta - _ar) > 0.24 or (ponta != _ar and (ponta == 0.0 or ponta == 1.0)):
+		_ar = ponta
+		e.fog_density = lerpf(0.00034, 0.011, _ar)
+		e.fog_light_color = Color(0.72, 0.7, 0.86).lerp(Color(0.1, 0.09, 0.17), _ar)
+		e.fog_aerial_perspective = lerpf(0.7, 0.0, _ar)
+		e.fog_sun_scatter = lerpf(0.25, 0.0, _ar)
+	var breu := Color(0.72, 0.7, 0.86).lerp(Color(0.1, 0.09, 0.17), _dentro) + Color(0.3, 0.33, 0.45) * pisca * _dentro
+	_bolha.visible = _dentro > 0.02 and cam != null
+	if _bolha.visible:
+		_bolha.global_position = cam.global_position
+		_bolha.scale = Vector3.ONE * 300.0
+		var bm := _bolha.material_override as ShaderMaterial
+		bm.set_shader_parameter("dentro", _dentro)
+		var sai := Vector3(_olho.x - cam.global_position.x, 0, _olho.y - cam.global_position.z).normalized()
+		for q: ShaderMaterial in [bm, mm]:
+			q.set_shader_parameter("cor", breu)
+			q.set_shader_parameter("saida", sai)
 	for k in 2:
-		var y := p.chao if k == 0 else p.teto
-		_tampas[k].visible = p.chao > 1.0
-		_tampas[k].position = Vector3(p.olho.x, y, p.olho.y)
+		var y := lerpf(_de[2 + k], _ate[2 + k], fr)
+		_tampas[k].visible = _ate[2] > 0.5
+		_tampas[k].position = Vector3(_olho.x, y, _olho.y)
 		_tampas[k].scale = Vector3(r, 1, r)
-	for g: MeshInstance3D in [_muro] + _tampas:
-		var m := g.material_override as ShaderMaterial
+		var m := _tampas[k].material_override as ShaderMaterial
 		m.set_shader_parameter("raio", r)
-		m.set_shader_parameter("centro", p.olho)
-		m.set_shader_parameter("forca", _forca)
+		m.set_shader_parameter("centro", _olho)
+		m.set_shader_parameter("forca", _forca * smoothstep(0.5, 16.0, _ate[2]))      # surgem aos poucos
 		m.set_shader_parameter("fechando", 1.0 if p.fechando else 0.0)
-		m.set_shader_parameter("alto", p.alt_max * lerpf(1.15, 1.6, clampf(1.0 - p.olho_raio / p.raio_mapa, 0.0, 1.0)))
-	_mover_rolos(r)
+		m.set_shader_parameter("alto", p.alt_max * lerpf(1.15, 1.6, clampf(1.0 - r / p.raio_mapa, 0.0, 1.0)))
 	for id: int in _baus:
 		var n: Node3D = _baus[id]
 		var b: SfBau = n.get_meta("bau")

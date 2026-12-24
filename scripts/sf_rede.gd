@@ -13,7 +13,7 @@ signal chegou(marca: int, lugar: int, b: PackedByteArray)
 
 enum {CONVERSA, EVENTOS, ESTADO, ORDENS}
 const PORTA := 47900
-const PROTOCOLO := 1
+const PROTOCOLO := 2
 const AVISO := [47811, 47812, 47813, 47814]    ## várias, para dois jogos no mesmo computador
 const LUGARES := 24
 const BAIXAR := "https://github.com/LucasLuchetta/skyfall/releases/latest"
@@ -142,7 +142,7 @@ func entrar(onde: String, classe: String) -> void:
 		_falhou("Código inválido. Ele tem seis letras e números, como K7F-2MX.")
 	else:
 		codigo = c
-		texto = "Procurando a sala %s" % SfEncontro.bonito(c)
+		texto = SfTexto.t("Procurando a sala %s") % SfEncontro.bonito(c)
 		for s: Dictionary in salas.values():
 			if s["codigo"] == c or s["sinal"] == _sinal(c):
 				_ligar([[s["ip"], s["porta"]]])
@@ -229,7 +229,7 @@ func _falhou(m: String) -> void:
 		caiu.emit(m)
 
 func convite() -> String:
-	return "Vem jogar Skyfall comigo! Baixe em %s, abra e entre com o código %s" % [BAIXAR, SfEncontro.bonito(codigo)]
+	return SfTexto.t("Vem jogar Skyfall comigo! Baixe em %s, abra e entre com o código %s") % [BAIXAR, SfEncontro.bonito(codigo)]
 
 func eu() -> Dictionary:
 	for g: Dictionary in gente:

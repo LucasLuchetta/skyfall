@@ -17,29 +17,30 @@
   "corrente": {"largura": 70.0, "forca": 0.45, "alt": [0.25, 0.62]},
   "raio": {"cada": 5.0, "aviso": 1.4, "area": 20.0, "dano": 60.0},
   "navio": {"casco": 1550.0, "vel": 37.0, "acel": 24.0, "re": 0.35, "giro_graus": 62.0, "giro_acel_graus": 170.0, "largada_vel": 20.0, "subida": 13.0, "subida_acel": 16.0, "subida_freio": 0.3, 
-    "raio": 3.6, "meia_quilha": 6.0, "batida_dano": 5.0, "kits": 1, "kits_max": 3, "kit_cura": 0.28, "kit_seg": 5.0},
-  "tiro": {"salva_seg": 0.09, "arco_bordo": 58.0, "arco_proa": 50.0, "elevacao": 82.0, "mira_mult": 2.4, "carga_seg": 0.7, "carga_dano": [1.05, 1.05], "trava_espalha": [0.15, 0.008], "trava_giro": 0.6, "trava_alvo": 0.4, "trava_longe": 0.35, "trava_golpe": 0.0016, "carga_guia": 1.1, "perfeito_seg": 0.32, "perfeito_dano": 1.25, "cansa_seg": 1.1, "cansa_min": 0.35, "alto_alcance": 0.15},
+    "raio": 3.6, "meia_quilha": 6.0, "batida_dano": 5.0, "kits": 1, "kits_max": 3, "kit_cura": 0.22, "avaria": [0.5, 0.35], "kit_seg": 5.0},
+  "tiro": {"salva_seg": 0.09, "arco_bordo": 58.0, "arco_proa": 50.0, "elevacao": 82.0, "mira_mult": 2.4, "carga_seg": 0.7, "carga_dano": [1.05, 1.05], "trava_espalha": [0.15, 0.008], "trava_giro": 0.6, "trava_alvo": 0.4, "trava_longe": 0.35, "trava_golpe": 0.0008, "carga_guia": 1.1, "trava_guia": 0.7, "perfeito_seg": 0.32, "perfeito_dano": 1.5, "cansa_seg": 1.1, "cansa_min": 0.35, "alto_alcance": 0.15},
+  "especial": {"_doc": "Carga de 0 a 1: enche com dano dado e levado; o tempo só completa.", "dano_cheio": 1000.0, "levado": 0.6, "fera": 0.4, "por_seg": 0.0035},
   "classes": {
     "corveta": {"nome": "Corveta", "papel": "Batedora", "casco": 0.88, "vel": 1.16, "giro": 1.2, "dano": 0.93, "escala": 0.85, "bordo": "corrente", "frase": "Rápida e frágil. Escolhe a briga e sai dela.",
       "h1": {"id": "vento", "nome": "Vento de Popa", "icone": "tailwind", "recarga": 13.0, "seg": 3.0, "vel": 0.6},
-      "h2": {"id": "neblina", "nome": "Neblina", "icone": "fog_dive", "recarga": 18.0, "seg": 3.0, "bonus": 0.4}},
+      "h2": {"id": "neblina", "nome": "Neblina", "icone": "fog_dive", "recarga": 18.0, "seg": 3.0, "bonus": 0.4}, "h3": {"id": "rajada", "nome": "Rajada", "icone": "barrage", "seg": 5.0, "recarga_x": 4.0, "mira_x": 2.2}},
     "galeao": {"nome": "Galeão", "papel": "Baluarte", "casco": 1.18, "vel": 0.92, "giro": 0.95, "dano": 1.04, "escala": 1.2, "bordo": "ferro", "frase": "Aguenta a troca de tiros e protege a frota.",
       "h1": {"id": "remendo", "nome": "Remendo", "icone": "repair", "recarga": 22.0, "cura": 0.1},
-      "h2": {"id": "escudo", "nome": "Escudo", "icone": "fleet_shield", "recarga": 22.0, "seg": 4.0, "absorve": 180.0, "raio": 45.0}},
+      "h2": {"id": "arpeu", "nome": "Arpéu", "icone": "harpoon", "recarga": 18.0, "alcance": 95.0, "dano": 95.0, "puxa": 1.5, "lento": 0.4, "seg": 2.2}, "h3": {"id": "escudo_frota", "nome": "Escudo da Frota", "icone": "fleet_shield", "seg": 5.0, "absorve": 420.0, "raio": 70.0, "dano": 240.0, "empurra": 62.0, "raio_estouro": 62.0}},
     "junco": {"nome": "Junco", "papel": "Artilheiro", "casco": 1.18, "vel": 1.05, "giro": 1.08, "dano": 1.2, "escala": 1.0, "bordo": "ferro", "frase": "Castiga de longe e mina o caminho de quem persegue.",
-      "h1": {"id": "foguetorio", "nome": "Foguetório", "icone": "rocket_rain", "recarga": 15.0, "tiros": 8, "seg": 1.4, "dano": 17.0, "alcance": 125.0},
-      "h2": {"id": "bombinhas", "nome": "Minas", "icone": "firecrackers", "recarga": 16.0, "minas": 4, "dano": 55.0, "lento": 0.45, "seg": 2.5, "vida": 18.0, "raio": 13.0}},
+      "h1": {"id": "foguetorio", "nome": "Foguetório", "icone": "rocket_rain", "recarga": 15.0, "tiros": 8, "seg": 1.4, "dano": 34.7, "alcance": 125.0},
+      "h2": {"id": "bombinhas", "nome": "Minas", "icone": "firecrackers", "recarga": 16.0, "minas": 4, "dano": 112.2, "lento": 0.45, "seg": 2.5, "vida": 18.0, "raio": 13.0}, "h3": {"id": "dragao_fogo", "nome": "Dragão de Fogo", "icone": "fire_dragon", "alcance": 230.0, "vel": 78.0, "raio": 13.0, "dano": 430.0, "lento": 0.35, "seg": 2.0}},
     "fantasma": {"nome": "Assombração", "papel": "Caçadora", "casco": 1.22, "vel": 1.1, "giro": 1.1, "dano": 1.12, "escala": 1.0, "bordo": "metralha", "frase": "Prende a presa e castiga à queima-roupa.",
       "h1": {"id": "travessia", "nome": "Travessia", "icone": "phase", "recarga": 15.0, "seg": 2.6, "vel": 0.4, "guarda": 0.5},
-      "h2": {"id": "correntes", "nome": "Correntes", "icone": "grave_chains", "recarga": 19.0, "raio": 48.0, "seg": 2.6, "lento": 0.75, "dano": 60.0}}
+      "h2": {"id": "rouba_almas", "nome": "Rouba-almas", "icone": "soul_drain", "recarga": 18.0, "alcance": 80.0, "solta": 105.0, "seg": 2.4, "cada": 0.3, "dano": 24.0, "cura": 0.8}, "h3": {"id": "correntes", "nome": "Correntes", "icone": "grave_chains", "raio": 78.0, "seg": 3.2, "lento": 0.9, "dano": 260.0}}
   },
   "armas": {
-    "ferro": {"nome": "Canhões de ferro", "lado": "bordo", "icone": "i_canhao_naval", "dano": 12.0, "balas": 5, "recarga": 1.3, "alcance": 150.0, "vel": 205.0, "tam": 1.0, "estilo": 0},
-    "corrente": {"nome": "Balas encadeadas", "lado": "bordo", "icone": "i_balas", "dano": 13.5, "balas": 4, "recarga": 1.2, "alcance": 140.0, "vel": 210.0, "tam": 0.9, "estilo": 1, "lento": 0.28, "lento_seg": 1.8},
-    "metralha": {"nome": "Metralha", "lado": "bordo", "icone": "i_metralha", "dano": 9.0, "balas": 10, "recarga": 1.5, "alcance": 100.0, "vel": 220.0, "tam": 0.55, "estilo": 0, "espalha": 0.035},
-    "foguete": {"nome": "Foguetes", "lado": "proa", "icone": "rocket_rain", "dano": 13.0, "balas": 5, "recarga": 2.6, "alcance": 180.0, "vel": 135.0, "tam": 0.9, "estilo": 2, "guia": 1.1},
-    "mor": {"nome": "Canhão-mor", "lado": "proa", "icone": "great_cannon", "dano": 90.0, "balas": 1, "recarga": 3.6, "alcance": 170.0, "vel": 140.0, "tam": 1.7, "estilo": 3, "area": 11.0},
-    "arpao": {"nome": "Arpão", "lado": "proa", "icone": "harpoon", "dano": 36.0, "balas": 1, "recarga": 4.5, "alcance": 125.0, "vel": 190.0, "tam": 1.0, "estilo": 5, "puxa": 24.0, "lento": 0.5, "lento_seg": 2.0}
+    "ferro": {"nome": "Canhões de ferro", "lado": "bordo", "icone": "i_canhao_naval", "dano": 24.5, "balas": 5, "recarga": 1.3, "alcance": 150.0, "vel": 205.0, "tam": 1.0, "estilo": 0},
+    "corrente": {"nome": "Balas encadeadas", "lado": "bordo", "icone": "i_balas", "dano": 27.5, "balas": 4, "recarga": 1.2, "alcance": 140.0, "vel": 210.0, "tam": 0.9, "estilo": 1, "lento": 0.28, "lento_seg": 1.8},
+    "metralha": {"nome": "Metralha", "lado": "bordo", "icone": "i_metralha", "dano": 18.4, "balas": 10, "recarga": 1.5, "alcance": 100.0, "vel": 220.0, "tam": 0.55, "estilo": 0, "espalha": 0.035},
+    "foguete": {"nome": "Foguetes", "lado": "proa", "icone": "rocket_rain", "dano": 26.5, "balas": 5, "recarga": 2.6, "alcance": 180.0, "vel": 135.0, "tam": 0.9, "estilo": 2, "guia": 1.1},
+    "mor": {"nome": "Canhão-mor", "lado": "proa", "icone": "great_cannon", "dano": 183.6, "balas": 1, "recarga": 3.6, "alcance": 170.0, "vel": 140.0, "tam": 1.7, "estilo": 3, "area": 11.0},
+    "arpao": {"nome": "Arpão", "lado": "proa", "icone": "harpoon", "dano": 73.4, "balas": 1, "recarga": 4.5, "alcance": 125.0, "vel": 190.0, "tam": 1.0, "estilo": 5, "puxa": 24.0, "lento": 0.5, "lento_seg": 2.0}
   },
   "grau_dano": 0.14,
   "pecas": {
@@ -75,8 +76,8 @@
   ],
   "carga": {"tempos": [130.0, 260.0, 380.0], "queda": 9.0},
   "feras": {
-    "dragao": {"nome": "Dragão negro", "casco": 1600.0, "raio": 9.0, "vel": 21.0, "alcance": 105.0, "dano": 60.0, "recarga": 2.4, "estilo": 3, "tam": 1.6, "sucata": 90},
-    "arraia": {"nome": "Arraia", "casco": 260.0, "raio": 5.0, "vel": 13.0, "alcance": 62.0, "dano": 22.0, "recarga": 2.6, "estilo": 5, "tam": 0.7, "sucata": 28}
+    "dragao": {"nome": "Dragão negro", "casco": 2800.0, "raio": 9.0, "vel": 21.0, "alcance": 105.0, "dano": 60.0, "recarga": 2.4, "estilo": 3, "tam": 1.6, "sucata": 90},
+    "arraia": {"nome": "Arraia", "casco": 460.0, "raio": 5.0, "vel": 13.0, "alcance": 62.0, "dano": 22.0, "recarga": 2.6, "estilo": 5, "tam": 0.7, "sucata": 28}
   },
   "progresso": {
     "nivel_base": 150, "nivel_mais": 50,
@@ -99,5 +100,5 @@
       "meia_noite": {"nome": "Meia-noite", "matiz": 0.68, "cor": [0.12, 0.08, 0.36], "feito": "dragao"}
     }
   },
-  "bots": {"reacao": 0.35, "erro": 0.035, "visao": 200.0, "calma": 190.0}
+  "bots": {"dano": 0.5, "foge": 0.25, "foge_seg": 7.0, "reacao": 0.35, "erro": 0.035, "visao": 200.0, "calma": 190.0}
 }

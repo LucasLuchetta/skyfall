@@ -11,7 +11,7 @@ static func dados() -> Dictionary:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--perfil_sf="):
 				arquivo = a.substr(12)
-		_d = {"xp": 0, "partidas": 0, "vitorias": 0, "abates": 0, "baus": 0, "dragoes": 0, "melhor": 0, "pintura": "turquesa", "feitos": [], "guia": false, "nome": ""}
+		_d = {"xp": 0, "partidas": 0, "vitorias": 0, "abates": 0, "baus": 0, "dragoes": 0, "melhor": 0, "pintura": "turquesa", "feitos": [], "guia": false, "nome": "", "idioma": ""}
 		if FileAccess.file_exists(arquivo):
 			var lido: Variant = JSON.parse_string(FileAccess.get_file_as_string(arquivo))
 			if lido is Dictionary:
@@ -34,7 +34,7 @@ const NOME_MAX := 16
 static func nome() -> String:
 	var n := limpar_nome(dados()["nome"])
 	if n == "":
-		n = "Capitão %d" % randi_range(100, 999)
+		n = SfTexto.t("Capitão %d") % randi_range(100, 999)
 		mudar("nome", n)
 	return n
 
@@ -68,7 +68,7 @@ static func nivel(xp: int = -1) -> Dictionary:
 		x -= custo
 		n += 1
 		custo = int(g["nivel_base"]) + int(g["nivel_mais"]) * (n - 1)
-	return {"nivel": n, "tem": x, "falta": custo, "patente": patente(n)}
+	return {"nivel": n, "tem": x, "falta": custo, "patente": SfTexto.t(patente(n))}
 
 static func pinturas() -> Dictionary:
 	return SfDados.d["progresso"]["pinturas"]
@@ -79,7 +79,7 @@ static func tem_pintura(id: String) -> bool:
 
 static func como_ganhar(id: String) -> String:
 	var f: Dictionary = pinturas()[id]
-	return "Conquista: %s" % SfDados.d["progresso"]["feitos"][f["feito"]]["texto"] if f.has("feito") else "Chegue ao nível %d" % int(f["nivel"])
+	return SfTexto.t("Conquista: %s") % SfDados.d["progresso"]["feitos"][f["feito"]]["texto"] if f.has("feito") else SfTexto.t("Chegue ao nível %d") % int(f["nivel"])
 
 static func pintura() -> String:
 	var id: String = dados()["pintura"]
@@ -92,10 +92,10 @@ static func registrar(n: SfNavio, venceu: bool, equipes: int) -> Dictionary:
 	var d := dados()
 	var antes := nivel()
 	var tinha := pinturas().keys().filter(tem_pintura)
-	var linhas := [["Vitória" if venceu else "%dº lugar" % n.lugar_final, int(x["vitoria"]) if venceu else roundi(float(x["lugar"]) * (1.0 - float(n.lugar_final) / maxf(equipes, 1.0))) + int(x["partida"])]]
-	for l: Array in [["Navios afundados", n.abates, "abate"], ["Baús abertos", n.baus, "bau"], ["Dragões abatidos", n.dragoes, "dragao"]]:
+	var linhas := [[SfTexto.t("Vitória") if venceu else SfTexto.t("%dº lugar") % n.lugar_final, int(x["vitoria"]) if venceu else roundi(float(x["lugar"]) * (1.0 - float(n.lugar_final) / maxf(equipes, 1.0))) + int(x["partida"])]]
+	for l: Array in [[SfTexto.t("Navios afundados"), n.abates, "abate"], [SfTexto.t("Baús abertos"), n.baus, "bau"], [SfTexto.t("Dragões abatidos"), n.dragoes, "dragao"]]:
 		if l[1] > 0:
-			linhas.append(["%s: %d" % [l[0], l[1]], int(l[1]) * int(x[l[2]])])
+			linhas.append([SfTexto.t("%s: %d") % [l[0], l[1]], int(l[1]) * int(x[l[2]])])
 	var ganho: int = linhas.reduce(func(s: int, l: Array) -> int: return s + int(l[1]), 0)
 	d["xp"] = int(d["xp"]) + ganho
 	d["partidas"] = int(d["partidas"]) + 1
@@ -109,9 +109,9 @@ static func registrar(n: SfNavio, venceu: bool, equipes: int) -> Dictionary:
 		var f: Dictionary = g["feitos"][id]
 		if not id in d["feitos"] and int(d[f["conta"]]) >= int(f["meta"]):
 			(d["feitos"] as Array).append(id)
-			novos.append("Conquista: %s" % f["nome"])
+			novos.append(SfTexto.t("Conquista: %s") % f["nome"])
 	for id: String in pinturas():
 		if not id in tinha and tem_pintura(id):
-			novos.append("Pintura nova: %s" % pinturas()[id]["nome"])
+			novos.append(SfTexto.t("Pintura nova: %s") % pinturas()[id]["nome"])
 	salvar()
 	return {"linhas": linhas, "xp": ganho, "antes": antes, "depois": nivel(), "novos": novos}

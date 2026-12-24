@@ -35,8 +35,8 @@ void fragment() {
 		c += vec3(0.34, 0.3, 0.42) * smoothstep(0.62, 1.05, h + (n - 0.5) * 0.7);
 	}
 	float dist = length(w - CAMERA_POSITION_WORLD);
-	if (tampa > 0.5) c = c * vec3(0.5, 0.55, 0.72) + vec3(0.35, 0.3, 0.8) * pisca * 0.3 * (1.0 - fract(TIME * 3.0));      // mar de tempestade: escuro, para as ilhas saltarem
-	c = mix(c, vec3(0.4, 0.44, 0.7), smoothstep(500.0, 3500.0, dist) * 0.22);      // longe, azula com o ar
+	if (tampa > 0.5) c = c * c * vec3(0.55, 0.6, 0.8) + vec3(0.012, 0.012, 0.03) + vec3(0.35, 0.3, 0.8) * pisca * 0.3 * (1.0 - fract(TIME * 3.0));      // mar de tempestade: escuro, para as ilhas saltarem
+	c = mix(c, vec3(0.4, 0.44, 0.7), smoothstep(500.0, 3500.0, dist) * 0.12);      // longe, azula com o ar
 	float perto = smoothstep(4.0, 45.0, length(w - CAMERA_POSITION_WORLD));
 	ALBEDO = c;
 	ALPHA = clamp(al * forca * mix(0.35, 1.0, perto), 0.0, 0.96);

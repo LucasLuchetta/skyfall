@@ -111,5 +111,12 @@ void fragment() {
 	}
 	ALBEDO = c;
 	ROUGHNESS = 0.85;
-	BACKLIGHT = vec3(0.35, 0.3, 0.22);
+}
+
+// Pano: a luz atravessa um pouco. Assim a sombra de uma vela na outra sai suave e o sol de frente não estoura no branco.
+void light() {
+	float frente = dot(NORMAL, LIGHT);
+	float cai = max(frente, 0.0) * 0.62 + max(-frente, 0.0) * 0.3 + 0.12;
+	float sombra = mix(0.5, 1.0, smoothstep(0.0, 1.0, ATTENUATION));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * cai * (LIGHT_IS_DIRECTIONAL ? sombra : ATTENUATION);
 }

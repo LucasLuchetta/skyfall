@@ -30,6 +30,9 @@ func _init(p_team: int, p_pos: Vector3, p_heading: float) -> void:
 func set_hero(key: String) -> void:
 	hero = key
 
+func forward() -> Vector3:
+	return Vector3(cos(heading), 0.0, -sin(heading))
+
 func right() -> Vector3:
 	return Vector3(sin(heading), 0.0, cos(heading))
 

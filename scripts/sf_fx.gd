@@ -6,8 +6,8 @@ var p: SfPartida
 var eu: SfNavio
 var vistas := {}          ## SfNavio -> ShipView
 var _tiros := {}
+var poderes: SfPoderes
 var _minas := {}
-var _cabos := []          ## [{ataca, defende, t}, corda, [], segundos]
 signal acertei
 signal tremor(forca: float)
 
@@ -16,6 +16,9 @@ func montar(partida: SfPartida, meu: SfNavio, p_vistas: Dictionary) -> void:
 	eu = meu
 	vistas = p_vistas
 	add_to_group("efeitos")
+	poderes = SfPoderes.new()
+	poderes.fx = self
+	add_child(poderes)
 	p.atirou.connect(_tiro)
 	p.bala_sumiu.connect(func(b: Dictionary) -> void:
 		if _leves.has(b["id"]):
@@ -112,6 +115,7 @@ func aquecer(etapa: int, em: Vector3) -> void:
 			for k in (Naufragio.PECAS[n.classe]["mastros"] as Array).size():
 				AssetKit.mesh("naufragio", "%s_mastro%d" % [n.classe, k], _cor(n.equipe), AssetKit.NAUFRAGIO)
 			AssetKit.mesh("mina", "mina")
+		poderes.aquecer()
 		for g in 4:
 			AssetKit.mesh("baus", "bau_%d" % clampi(g, 1, 3), -1, AssetKit.NAVIO)
 
@@ -199,30 +203,13 @@ func _habilidade_(n: SfNavio, id: String, info: Dictionary) -> void:
 		"remendo", "kit":
 			rune(s, Color(0.45, 1.0, 0.6), 11.0, 1.2)
 			glyphs(n.pos, 0, Color(0.5, 1.0, 0.65), 12, 6.0, 1.1, 1.8, 6.0)
-		"escudo":
-			ring(n.pos, Color(0.4, 0.8, 1.0), 22.0, 0.6, Vector3.UP)
 		"melhoria":
 			column(s, GOLD, 26.0, 9.0, 0.9)
 			sparks(n.pos, GOLD, 16, 18.0)
-		"correntes":
-			ring(n.pos, GHOST, 48.0, 0.6, Vector3.UP)
-			rune(s, GHOST, 22.0, 1.2, 2)
-			for m: SfNavio in info["presos"]:
-				_cabos.append([{"ataca": n, "defende": m, "t": 2.4}, _corda(GHOST), [], 2.4])
-		"arpao":
-			_cabos.append([{"ataca": n, "defende": info["alvo"], "t": 1.0}, _corda(Color(0.75, 0.75, 0.8)), [], 1.0])
-
-func _corda(cor: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = ImmediateMesh.new()
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = cor
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = m
-	mi.extra_cull_margin = 100.0
-	add_child(mi)
-	return mi
+		_:
+			poderes.usar(n, id, info, vistas)
+			if n == eu and id in ["rajada", "dragao_fogo", "correntes", "escudo_estouro"]:
+				tremor.emit(0.6)
 
 var _golpes := 0
 func _process(dt: float) -> void:
@@ -251,49 +238,6 @@ func _quadro(dt: float) -> void:
 		else:
 			(f[0] as Node3D).position = (f[1] as ShipState).position + (f[2] as Vector3)
 	_desenha_minas()
-	for i in range(_cabos.size() - 1, -1, -1):
-		var c: Array = _cabos[i]
-		var a: Dictionary = c[0]
-		var x: SfNavio = a["ataca"]
-		var y: SfNavio = a["defende"]
-		c[3] -= dt
-		if not x.vivo or not y.vivo or c[3] <= 0.0:
-			(c[1] as Node).queue_free()
-			for g: Node in c[2]:
-				g.queue_free()
-			_cabos.remove_at(i)
-			continue
-		_desenha_cabo(c, x, y)
-
-func _desenha_cabo(c: Array, x: SfNavio, y: SfNavio) -> void:
-	var im := (c[1] as MeshInstance3D).mesh as ImmediateMesh
-	im.clear_surfaces()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var va: ShipView = vistas[x]
-	var vb: ShipView = vistas[y]
-	for k: float in [-1.0, 0.0, 1.0]:
-		var de := va.position + x.frente() * 4.0 * k + Vector3(0, 1.2, 0)
-		var para := vb.position + y.frente() * 4.0 * k * signf(x.frente().dot(y.frente()) + 0.01) + Vector3(0, 1.2, 0)
-		var ant := de
-		for s in range(1, 9):
-			var f := s / 8.0
-			var q := de.lerp(para, f) - Vector3(0, sin(f * PI) * 1.2, 0)
-			for e: Vector3 in [Vector3(0, 0.13, 0), (para - de).cross(Vector3.UP).normalized() * 0.13]:
-				for v: Vector3 in [ant - e, ant + e, q + e, ant - e, q + e, q - e]:
-					im.surface_add_vertex(v)
-			ant = q
-	im.surface_end()
-	var t := Time.get_ticks_msec() * 0.001
-	var gente: Array = c[2]
-	for k in gente.size():
-		var g: Node3D = gente[k]
-		var f := fmod(t * 0.55 + k * 0.37, 2.0)
-		var ida := clampf(f * 1.8, 0.0, 1.0)
-		var de := va if k < 6 else vb
-		var para := vb if k < 6 else va
-		var o := Vector3((k % 5 - 2) * 1.7, 0.7, (k % 3 - 1) * 0.8)
-		g.position = (de.global_transform * o).lerp(para.global_transform * o, ida) + Vector3(0, sin(ida * PI) * 4.5 + absf(sin(t * 9.0 + k)) * 0.35, 0)
-		g.rotation = Vector3(sin(ida * PI) * 0.7, t * 2.0 + k, 0)
 
 func _desenha_minas() -> void:
 	var ativas := {}

@@ -10,6 +10,7 @@ var alvo: Variant = null      ## quem o jogador escolheu na tela
 var trocar_alvo := false
 var h1 := false
 var h2 := false
+var h3 := false         ## especial
 var kit := false
 var pegar := false
 var recusar := false

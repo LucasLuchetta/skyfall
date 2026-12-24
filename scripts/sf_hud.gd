@@ -26,11 +26,16 @@ func _ready() -> void:
 	_pint = SfPerfil.pinturas().keys().find(SfPerfil.pintura())
 
 func aviso(s: String, c: Color = UiStyle.PALE, seg: float = 3.2) -> void:
+	if s.ends_with(" saiu. Um bot assumiu o navio."):      # chega pela rede em português
+		s = SfTexto.t("%s saiu. Um bot assumiu o navio.") % s.trim_suffix(" saiu. Um bot assumiu o navio.")
 	_avisos.push_front([s, c, seg])
 	if _avisos.size() > 3:
 		_avisos.pop_back()
 
 func ligar() -> void:
+	if _letreiro:
+		_letreiro.queue_free()
+		_letreiro = null
 	if _disco == null:
 		_disco = _fazer(1.0)      # 46 ms: agora, e não no meio da partida
 	for k: String in PARTES:
@@ -57,12 +62,12 @@ func ligar() -> void:
 		if a == eu:
 			_dor = minf(1.0, _dor + d / 180.0))
 	p.afundou.connect(func(n: SfNavio, por: SfNavio) -> void:
-		_feed.push_front([(por.nome + " afundou " + n.nome) if por else (n.nome + " afundou"), 7.0, por == eu or n == eu])
+		_feed.push_front([(SfTexto.t(por.nome) + SfTexto.t(" afundou ") + SfTexto.t(n.nome)) if por else (SfTexto.t(n.nome) + SfTexto.t(" afundou")), 7.0, por == eu or n == eu])
 		if por == eu:
-			aviso("Você afundou %s!" % n.nome, VERDE))
+			aviso(SfTexto.t("Você afundou %s!") % n.nome, VERDE))
 	p.bau_aberto.connect(func(b: SfBau, n: SfNavio, s: int, _i: Array) -> void:
 		if n == eu:
-			aviso("+%d de sucata%s" % [s, " e um kit de reparo" if b.kit else ""], UiStyle.GOLD))
+			aviso(SfTexto.t("+%d de sucata%s") % [s, SfTexto.t(" e um kit de reparo") if b.kit else ""], UiStyle.GOLD))
 	p.equipou.connect(func(n: SfNavio, it: Dictionary) -> void:
 		if n == eu:
 			_ganhos.push_front([it, n.mudou, 6.0])
@@ -70,10 +75,10 @@ func ligar() -> void:
 				_ganhos.pop_back())
 	p.desmanchou.connect(func(n: SfNavio, it: Dictionary, v_: int, pior: bool) -> void:
 		if n == eu:
-			aviso("%s: %s, virou %d de sucata" % [SfDados.nome_item(it), "não melhora nada" if pior else "recusada", v_], UiStyle.PALE, 3.5))
+			aviso(SfTexto.t("%s: %s, virou %d de sucata") % [SfDados.nome_item(it), SfTexto.t("não melhora nada") if pior else SfTexto.t("recusada"), v_], UiStyle.PALE, 3.5))
 	p.fera_caiu.connect(func(f: SfFera, n: SfNavio) -> void:
 		if n:
-			_feed.push_front(["%s derrotou %s" % [n.nome, f.nome], 7.0, n == eu]))
+			_feed.push_front([SfTexto.t("%s derrotou %s") % [SfTexto.t(n.nome), f.nome], 7.0, n == eu]))
 
 func _process(dt: float) -> void:
 	if parte != "":
@@ -88,6 +93,12 @@ func _process(dt: float) -> void:
 	_dor = move_toward(_dor, 0.0, dt * 0.9)
 	_x_t = move_toward(_x_t, 0.0, dt)
 	_perf_t = move_toward(_perf_t, 0.0, dt)
+	if jogo.estado == "jogo" and jogo.eu:      # avisa uma vez, quando enche
+		var cheio: bool = jogo.eu.especial >= 1.0
+		if cheio and not _esp_cheio and jogo.eu.vivo:
+			aviso("Especial pronto! Aperte 3", UiStyle.GOLD, 2.5)
+			SfSom.pronto()
+		_esp_cheio = cheio
 	_salva[2] = move_toward(_salva[2], 0.0, dt)
 	_alc_t = move_toward(_alc_t, 0.0, dt)
 	if jogo.estado == "jogo" and jogo.abertura == null and not jogo.esperando:
@@ -125,7 +136,7 @@ static func _fazer(largura: float) -> Texture2D:
 
 func _t(at: Vector2, s: String, px: int = 18, c: Color = UiStyle.PALE, al: int = 0) -> void:
 	if SfTempo.modo != "sem texto":
-		UiStyle.tag(self, at, s, px, c, 5, al)
+		UiStyle.tag(self, at, SfTexto.t(s), px, c, 5, al)
 
 func _barra(r: Rect2, f: float, c: Color) -> void:
 	draw_rect(r.grow(2), Color(0.09, 0.05, 0.03, 0.9))
@@ -245,7 +256,7 @@ func _tela_criar(v: Vector2) -> void:
 	_t(Vector2(v.x / 2, r.end.y - 36), "Setas trocam o tipo, Esc volta", 18, UiStyle.PALE)
 
 func _tela_senha(v: Vector2) -> void:
-	var r := _quadro(v, "Sala de %s" % _alvo["nome"], 340)
+	var r := _quadro(v, SfTexto.t("Sala de %s") % _alvo["nome"], 340)
 	_campo_senha(r.position.x + 135, r.position.y + 136)
 	if jogo.rede.erro != "":
 		_t(Vector2(v.x / 2, r.position.y + 190), jogo.rede.erro, 20, RUBRO)
@@ -361,7 +372,7 @@ func _amigos(v: Vector2) -> void:
 	rd.listar()
 	var salas := rd.lista()
 	_marcar(salas, 0)
-	var r := _quadro(v, "Jogar online", 760)
+	var r := _quadro(v, SfTexto.t("Jogar online"), 760)
 	var x := r.position.x + 60
 	var y := r.position.y + 112
 	if rd.estado != "":
@@ -385,7 +396,7 @@ func _amigos(v: Vector2) -> void:
 	UiStyle.big(self, Vector2(v.x / 2, y), "Criar sala", 26, UiStyle.GOLD)
 	y += 66
 	_t(Vector2(x, y), "Salas", 20, UiStyle.SAIL, -1)
-	_t(Vector2(x + 760, y), "Procurando" if rd.lista_ok == "" else ("Sem acesso à lista da internet" if rd.lista_ok == "falhou" else ("Nenhuma agora. Crie a primeira." if salas.is_empty() else "%d no ar" % salas.size())), 18, UiStyle.PALE, 1)
+	_t(Vector2(x + 760, y), "Procurando" if rd.lista_ok == "" else ("Sem acesso à lista da internet" if rd.lista_ok == "falhou" else ("Nenhuma agora. Crie a primeira." if salas.is_empty() else SfTexto.t("%d no ar") % salas.size())), 18, UiStyle.PALE, 1)
 	var topo := clampi(_campo - 3 - 4, 0, maxi(0, salas.size() - 5))
 	for i in range(topo, mini(topo + 5, salas.size())):
 		y += 50
@@ -393,8 +404,8 @@ func _amigos(v: Vector2) -> void:
 		_linha_tela(Rect2(x, y - 20, 760, 42), _campo == 3 + i, func() -> void: _entrar_sala(s))
 		if s["selo"] != "":
 			UiStyle.image(self, "h_cadeado", Rect2(x + 10, y - 14, 28, 28))
-		_t(Vector2(x + 48, y), "Sala de %s" % s["nome"], 21, UiStyle.CREAM, -1)
-		_t(Vector2(x + 400, y), ("na sua rede, " if s.has("ip") else "") + ("esquadrão" if s["trio"] else "solo") + (", em partida" if s["em_jogo"] else ""), 17, UiStyle.PALE, -1)
+		_t(Vector2(x + 48, y), SfTexto.t("Sala de %s") % s["nome"], 21, UiStyle.CREAM, -1)
+		_t(Vector2(x + 400, y), (SfTexto.t("na sua rede, ") if s.has("ip") else "") + (SfTexto.t("esquadrão") if s["trio"] else SfTexto.t("solo")) + (SfTexto.t(", em partida") if s["em_jogo"] else ""), 17, UiStyle.PALE, -1)
 		_t(Vector2(x + 742, y), "%d/%d" % [s["n"], s["max"]], 20, RUBRO if s["n"] >= s["max"] else UiStyle.GOLD, 1)
 	if rd.erro != "":
 		_paragrafo(Vector2(v.x / 2, r.end.y - 92), rd.erro, 70, RUBRO)
@@ -411,7 +422,7 @@ func _paragrafo(at: Vector2, s: String, larg: int, cor: Color) -> void:
 
 func _sala(v: Vector2) -> void:
 	var rd: SfRede = jogo.rede
-	var r := _quadro(v, "Sala de %s" % (rd.gente[0]["nome"] if not rd.gente.is_empty() else ""), 720)
+	var r := _quadro(v, SfTexto.t("Sala de %s") % (rd.gente[0]["nome"] if not rd.gente.is_empty() else ""), 720)
 	var x := r.position.x + 50
 	var y := r.position.y + 124
 	_copiou = maxf(0.0, _copiou - get_process_delta_time())
@@ -422,9 +433,9 @@ func _sala(v: Vector2) -> void:
 	_t(Vector2(r.end.x - 196, y), "Convite copiado!" if _copiou > 0.0 else "Copiar convite", 22, VERDE if _copiou > 0.0 else UiStyle.CREAM)
 	y += 50
 	if rd.dono:
-		_t(Vector2(v.x / 2, y), {"ok": ("Sala aberta: aparece na lista para todos." if rd.aberta else ("Sala na lista. Senha: %s" % rd.senha if rd.senha != "" else "Fora da lista: só entra quem tiver o código.")), "dificil": "Se um amigo não conseguir entrar, peça para ele criar a sala.", "fora": "Sem internet: só entra quem está na mesma rede."}.get(rd.internet, ""), 18, RUBRO if rd.internet == "fora" else UiStyle.PALE)
+		_t(Vector2(v.x / 2, y), {"ok": ("Sala aberta: aparece na lista para todos." if rd.aberta else (SfTexto.t("Sala na lista. Senha: %s") % rd.senha if rd.senha != "" else "Fora da lista: só entra quem tiver o código.")), "dificil": "Se um amigo não conseguir entrar, peça para ele criar a sala.", "fora": "Sem internet: só entra quem está na mesma rede."}.get(rd.internet, ""), 18, RUBRO if rd.internet == "fora" else UiStyle.PALE)
 	else:
-		_t(Vector2(v.x / 2, y), "Conexão: %d ms" % rd.ping(), 18, UiStyle.PALE)
+		_t(Vector2(v.x / 2, y), SfTexto.t("Conexão: %d ms") % rd.ping(), 18, UiStyle.PALE)
 	y += 40
 	var lista := rd.gente.duplicate()
 	if rd.trio:
@@ -442,10 +453,10 @@ func _sala(v: Vector2) -> void:
 		UiStyle.image(self, g["classe"], Rect2(q.position + Vector2(5, 2), Vector2(alt - 9, alt - 9)))
 		_t(Vector2(q.position.x + alt + 6, q.get_center().y), g["nome"], 20 if colunas < 3 else 16, UiStyle.CREAM, -1)
 		if colunas < 3:
-			_t(Vector2(q.end.x - 12, q.get_center().y), SfDados.d["classes"][g["classe"]]["nome"] + (", esquadrão %d" % (int(g["equipe"]) + 1) if rd.trio else ""), 17 if colunas == 1 else 14, UiStyle.PALE, 1)
+			_t(Vector2(q.end.x - 12, q.get_center().y), SfDados.d["classes"][g["classe"]]["nome"] + (SfTexto.t(", esquadrão %d") % (int(g["equipe"]) + 1) if rd.trio else ""), 17 if colunas == 1 else 14, UiStyle.PALE, 1)
 	y = r.position.y + 566
 	var m: Dictionary = SfDados.d["mapas"][rd.mapa]
-	for l: Array in [[v.x / 2 - 215, "W", "Modo: %s" % ("esquadrão de 3" if rd.trio else "solo"), _modo_sala], [v.x / 2 + 215, "S", "Mapa: %s, %d navios" % [m["nome"], m["jogadores"]], _mapa_sala]]:
+	for l: Array in [[v.x / 2 - 215, "W", SfTexto.t("Modo: %s") % (SfTexto.t("esquadrão de 3") if rd.trio else SfTexto.t("solo")), _modo_sala], [v.x / 2 + 215, "S", SfTexto.t("Mapa: %s, %d navios") % [m["nome"], m["jogadores"]], _mapa_sala]]:
 		var q := Rect2(l[0] - 195, y - 24, 390, 48)
 		if rd.dono:
 			_linha_tela(q, false, l[3])
@@ -456,8 +467,8 @@ func _sala(v: Vector2) -> void:
 		_linha_tela(Rect2(v.x / 2 - 195, y - 28, 390, 56), true, rd.comecar)
 		UiStyle.big(self, Vector2(v.x / 2, y), "Enter para zarpar", 28, UiStyle.GOLD)
 	else:
-		UiStyle.big(self, Vector2(v.x / 2, y), "Partida em andamento. Você entra na próxima." if rd.em_jogo else "Esperando %s começar" % (rd.gente[0]["nome"] if not rd.gente.is_empty() else ""), 25, UiStyle.GOLD)
-	_t(Vector2(v.x / 2, r.end.y - 32), "A e D trocam seu navio%s. Bots completam os lugares. Esc sai da sala." % (", T o esquadrão" if rd.trio else ""), 18, UiStyle.PALE)
+		UiStyle.big(self, Vector2(v.x / 2, y), "Partida em andamento. Você entra na próxima." if rd.em_jogo else SfTexto.t("Esperando %s começar") % (rd.gente[0]["nome"] if not rd.gente.is_empty() else ""), 25, UiStyle.GOLD)
+	_t(Vector2(v.x / 2, r.end.y - 32), SfTexto.t("A e D trocam seu navio%s. Bots completam os lugares. Esc sai da sala.") % (SfTexto.t(", T o esquadrão") if rd.trio else ""), 18, UiStyle.PALE)
 
 func tecla_menu(ev: InputEventKey) -> void:
 	if tela == "amigos":
@@ -477,15 +488,15 @@ func tecla_menu(ev: InputEventKey) -> void:
 		KEY_J: _abrir_amigos()
 		KEY_LEFT, KEY_A: _escolher_navio(_sel - 1)
 		KEY_RIGHT, KEY_D: _escolher_navio(_sel + 1)
-		KEY_UP, KEY_W: _opcao = posmod(_opcao - 1, 6)
-		KEY_DOWN, KEY_S: _opcao = posmod(_opcao + 1, 6)
+		KEY_UP, KEY_W: _opcao = posmod(_opcao - 1, 7)
+		KEY_DOWN, KEY_S: _opcao = posmod(_opcao + 1, 7)
 		KEY_Q: _escolher_pintura(_pint - 1)
 		KEY_E: _escolher_pintura(_pint + 1)
 		KEY_N: SfSom.mudar(not SfSom.mudo)
 		KEY_ESCAPE:
-			if _opcao == 5:
+			if _opcao == 6:
 				get_tree().quit()
-			_opcao = 5
+			_opcao = 6
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			(_opcoes()[_opcao][2] as Callable).call()
 
@@ -496,6 +507,8 @@ func _zarpar() -> void:
 func _menu() -> void:
 	var v := get_viewport_rect().size
 	_cliques.clear()
+	if _letreiro:
+		_letreiro.visible = false
 	if tela == "amigos":
 		_amigos(v)
 		return
@@ -512,8 +525,10 @@ func _menu() -> void:
 
 # ---- tela principal: o navio navega ao fundo, opções à esquerda, ficha do navio à direita
 var _opcao := 0
+var _letreiro: SfLetreiro
+var _logo_t := 0.0
 var _nasceu := 0.0             ## a tela aparece aos poucos
-var _acende := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var _acende := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var _rato := Vector2.ZERO
 static var _sombra_e: GradientTexture2D
 static var _sombra_b: GradientTexture2D
@@ -533,11 +548,12 @@ static func _degrade(de: Vector2, ate: Vector2, forca: float) -> GradientTexture
 func _opcoes() -> Array:
 	var m: Dictionary = SfDados.d["mapas"][jogo.mapa]
 	return [
-		["Zarpar", "contra bots", _zarpar],
-		["Jogar online", "salas abertas e amigos", _abrir_amigos],
-		["Modo", "esquadrão de 3" if jogo.trio else "solo", func() -> void: jogo.trio = not jogo.trio],
-		["Mapa", "%s, %d navios" % [m["nome"], m["jogadores"]], func() -> void: jogo.mapa = "grande" if jogo.mapa == "prototipo" else "prototipo"],
+		[SfTexto.t("Zarpar"), "contra bots", _zarpar],
+		[SfTexto.t("Jogar online"), "salas abertas e amigos", _abrir_amigos],
+		["Modo", SfTexto.t("esquadrão de 3") if jogo.trio else SfTexto.t("solo"), func() -> void: jogo.trio = not jogo.trio],
+		["Mapa", SfTexto.t("%s, %d navios") % [m["nome"], m["jogadores"]], func() -> void: jogo.mapa = "grande" if jogo.mapa == "prototipo" else "prototipo"],
 		["Som", "desligado" if SfSom.mudo else "ligado", func() -> void: SfSom.mudar(not SfSom.mudo)],
+		["Idioma", SfTexto.NOMES[SfTexto.lingua()], SfTexto.trocar],
 		["Sair", "", func() -> void: get_tree().quit()],
 	]
 
@@ -552,10 +568,11 @@ func _principal(v: Vector2) -> void:
 	# letreiro
 	var x := 96.0
 	var k := smoothstep(0.1, 1.1, _nasceu)
-	var logo := UiStyle.icon("logo")
-	if logo:
-		var tam := Vector2(590.0, 590.0 * logo.get_height() / logo.get_width())
-		draw_texture_rect(logo, Rect2(Vector2(x - 22, 44 - 18.0 * (1.0 - k)), tam), false, Color(1, 1, 1, k))
+	if _letreiro == null:
+		_letreiro = SfLetreiro.new()
+		add_child(_letreiro)
+	_letreiro.visible = true
+	_letreiro.por(Vector2(x - 22, 44), 590.0, dt)
 	var y := 278.0
 	_t(Vector2(x + 4, y), "O último navio no céu vence", 25, Color(UiStyle.CREAM, k), -1)
 	# opções
@@ -579,8 +596,8 @@ func _principal(v: Vector2) -> void:
 		var f := 46 if i == 0 else 31
 		var cor := UiStyle.CREAM.lerp(UiStyle.GOLD, a)
 		UiStyle.big(self, Vector2(px, y), ops[i][0], f, Color(cor, e), -1, -1)
-		var lw := UiStyle.title_font().get_string_size(ops[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
-		var xv := px + lw + 20.0 if i < 2 else x + 14.0 * a + 122.0
+		var lw := UiStyle.title_font().get_string_size(SfTexto.t(ops[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, f).x
+		var xv := px + lw + 20.0 if i < 2 else x + 14.0 * a + 152.0
 		_t(Vector2(xv, y + (6.0 if i == 0 else 2.0)), ops[i][1], 22 if i < 2 else 23, Color(UiStyle.PALE, e * (0.75 + 0.25 * a)), -1)
 		_cliques.append([r, ops[i][2]])
 		y += alto / 2 + (44.0 if i == 0 else (50.0 if i == 1 else 32.0))
@@ -589,7 +606,7 @@ func _principal(v: Vector2) -> void:
 	_t(Vector2(x, v.y - 40), "W e S escolhem, Enter confirma. A e D trocam o navio, Q e E a pintura.", 17, Color(UiStyle.PALE, 0.8), -1)
 	var ver: String = ProjectSettings.get_setting("application/config/version", "")
 	if ver != "":
-		_t(Vector2(x, v.y - 18), "Versão %s. F11 tela cheia." % ver, 14, Color(UiStyle.PALE, 0.55), -1)
+		_t(Vector2(x, v.y - 18), SfTexto.t("Versão %s. F11 tela cheia.") % ver, 14, Color(UiStyle.PALE, 0.55), -1)
 	if _nasceu < 0.8:
 		draw_rect(Rect2(Vector2.ZERO, v), Color(0.03, 0.02, 0.04, 1.0 - _nasceu / 0.8))
 
@@ -640,31 +657,34 @@ func _ficha_navio(v: Vector2) -> void:
 		_barra(Rect2(x + 100, yb - 5, 190, 10), b[1], b[2])
 		yb += 30
 	var xh := x + 340.0
-	for h: String in ["h1", "h2"]:
-		UiStyle.image(self, c[h]["icone"], Rect2(xh, y - 14, 44, 44))
-		_t(Vector2(xh + 54, y + 8), c[h]["nome"], 18, UiStyle.PALE, -1)
-		xh += 160.0
+	for h: String in ["h1", "h2", "h3"]:      # o especial é o terceiro, com moldura dourada
+		var q := Rect2(xh + 28, y - 22, 44, 44)
+		UiStyle.image(self, c[h]["icone"], q)
+		if h == "h3":
+			draw_rect(q.grow(2), UiStyle.GOLD, false, 2.5)
+		_t(Vector2(xh + 50, y + 36), c[h]["nome"], 15, UiStyle.GOLD if h == "h3" else UiStyle.PALE)
+		xh += 104.0
 	# pinturas
 	var ps: Array = SfPerfil.pinturas().keys()
 	for i in ps.size():
 		var cor: Array = SfPerfil.pinturas()[ps[i]]["cor"]
-		var at := Vector2(x + 354.0 + i * 34.0, y + 62.0)
+		var at := Vector2(x + 354.0 + i * 34.0, y + 70.0)
 		var cc := Color(cor[0], cor[1], cor[2])
 		_bola(at, 12, cc if SfPerfil.tem_pintura(ps[i]) else cc.darkened(0.72))
 		_anel(at, 13, UiStyle.GOLD if i == _pint else Color(UiStyle.BORDER, 0.6), 3.5 if i == _pint else 1.5)
 		_cliques.append([Rect2(at - Vector2(16, 16), Vector2(32, 32)), _escolher_pintura.bind(i)])
 	var id: String = ps[_pint]
 	var tem := SfPerfil.tem_pintura(id)
-	_t(Vector2(x, y + 104.0) if not tem else Vector2(x + 340.0, y + 104.0), "Pintura %s" % str(SfPerfil.pinturas()[id]["nome"]).to_lower() if tem else "%s. %s" % [SfPerfil.pinturas()[id]["nome"], SfPerfil.como_ganhar(id)], 17, UiStyle.PALE if tem else RUBRO, -1)
+	_t(Vector2(x, y + 104.0) if not tem else Vector2(x + 340.0, y + 104.0), SfTexto.t("Pintura %s") % (str(SfPerfil.pinturas()[id]["nome"]).to_lower() if SfTexto.lingua() == "pt" else SfPerfil.pinturas()[id]["nome"]) if tem else "%s. %s" % [SfPerfil.pinturas()[id]["nome"], SfPerfil.como_ganhar(id)], 17, UiStyle.PALE if tem else RUBRO, -1)
 
 func _piloto(v: Vector2) -> void:
 	var nv := SfPerfil.nivel()
 	var d := SfPerfil.dados()
 	var dir := v.x - 80.0
 	UiStyle.big(self, Vector2(dir, 60), SfPerfil.nome(), 27, UiStyle.CREAM, -1, 1)
-	_t(Vector2(dir, 90), "%s, nível %d" % [nv["patente"], nv["nivel"]], 19, UiStyle.GOLD, 1)
+	_t(Vector2(dir, 90), SfTexto.t("%s, nível %d") % [nv["patente"], nv["nivel"]], 19, UiStyle.GOLD, 1)
 	_barra(Rect2(dir - 220, 108, 220, 7), float(nv["tem"]) / nv["falta"], UiStyle.GOLD)
-	_t(Vector2(dir, 134), "%d partidas, %d vitórias, %d abates" % [d["partidas"], d["vitorias"], d["abates"]], 16, UiStyle.PALE, 1)
+	_t(Vector2(dir, 134), SfTexto.t("%d partidas, %d vitórias, %d abates") % [d["partidas"], d["vitorias"], d["abates"]], 16, UiStyle.PALE, 1)
 
 ## Primeira partida: o passo de agora, com as teclas.
 func _guia() -> void:
@@ -678,7 +698,7 @@ func _guia() -> void:
 			linhas.append("")
 		linhas[-1] += w + " "
 	draw_rect(Rect2(24, 110, 430, 76 + linhas.size() * 24), FUNDO)
-	UiStyle.big(self, Vector2(44, 136), "Feito!" if g.feito_t > 0.0 else "Primeira viagem, passo %d de %d" % [g.i + 1, SfGuia.PASSOS.size()], 20, VERDE if g.feito_t > 0.0 else UiStyle.GOLD, -1, -1)
+	UiStyle.big(self, Vector2(44, 136), "Feito!" if g.feito_t > 0.0 else SfTexto.t("Primeira viagem, passo %d de %d") % [g.i + 1, SfGuia.PASSOS.size()], 20, VERDE if g.feito_t > 0.0 else UiStyle.GOLD, -1, -1)
 	for i in linhas.size():
 		_t(Vector2(44, 164 + i * 24), linhas[i], 18, UiStyle.PALE, -1)
 	_t(Vector2(434, 168 + linhas.size() * 24), "H dispensa", 14, UiStyle.DIM, 1)
@@ -731,9 +751,9 @@ func _draw() -> void:
 	for i in mini(5, _feed.size()):
 		_t(Vector2(v.x - 24, 300 + i * 24), _feed[i][0], 17, Color(UiStyle.GOLD if _feed[i][2] else UiStyle.PALE, clampf(_feed[i][1], 0.0, 1.0)), 1)
 	if n != jogo.eu:
-		UiStyle.notice(self, Vector2(v.x / 2, v.y - 180), "Assistindo %s" % n.nome)
+		UiStyle.notice(self, Vector2(v.x / 2, v.y - 180), SfTexto.t("Assistindo %s") % n.nome)
 		if jogo.online and not jogo.eu.vivo and jogo.estado == "jogo":
-			_t(Vector2(v.x / 2, v.y - 140), "Você caiu em %dº. Tab assiste outro, Enter volta à sala." % jogo.eu.lugar_final, 19, UiStyle.CREAM)
+			_t(Vector2(v.x / 2, v.y - 140), SfTexto.t("Você caiu em %dº. Tab assiste outro, Enter volta à sala.") % jogo.eu.lugar_final, 19, UiStyle.CREAM)
 	if jogo.rep and jogo.rep.comecou and jogo.rep.parado > 1.0:
 		UiStyle.big(self, Vector2(v.x / 2, v.y * 0.36), "Sem resposta de quem hospeda", 26, RUBRO)
 	if jogo.estado == "fim":
@@ -748,14 +768,24 @@ func _abertura(a: SfAbertura, p: SfPartida, v: Vector2) -> void:
 	var c := v.x / 2
 	if a.plano() == 0:
 		var k := clampf((a.t - 1.3) * 1.8, 0.0, 1.0) * clampf((SfAbertura.CORTE - a.t) * 5.0, 0.0, 1.0)
-		UiStyle.big(self, Vector2(c, v.y * 0.72), "SKYFALL", int(104 + 9.0 * a.t), Color(UiStyle.CREAM, k))
-		_t(Vector2(c, v.y * 0.72 + 78), "%d capitães. Só %s fica no céu." % [p.navios.size(), "um esquadrão" if p.tam_equipe > 1 else "um"], 25, Color(UiStyle.GOLD, k * clampf((a.t - 2.0) * 2.0, 0.0, 1.0)))
+		if a.t > 0.7:
+			if _letreiro == null:
+				_letreiro = SfLetreiro.new()
+				add_child(_letreiro)
+			var larg := 820.0 + 26.0 * a.t
+			_letreiro.por(Vector2(c - larg / 2.0, v.y * 0.6 - larg * 0.174), larg, a.t - _logo_t if _logo_t > 0.0 else 0.0)
+			_letreiro.modulate = Color(1, 1, 1, 1.0 - a.escuro())      # filho fica por cima do escuro
+			_logo_t = a.t
+		_t(Vector2(c, v.y * 0.6 + 196), SfTexto.t("%d capitães. Só %s fica no céu.") % [p.navios.size(), SfTexto.t("um esquadrão") if p.tam_equipe > 1 else SfTexto.t("um")], 25, Color(UiStyle.GOLD, k * clampf((a.t - 2.0) * 2.0, 0.0, 1.0)))
 	else:
+		if _letreiro:
+			_letreiro.queue_free()
+			_letreiro = null
 		var u := a.t - SfAbertura.FREIO - 0.3
 		var k := clampf(u * 3.0, 0.0, 1.0) * clampf((2.7 - u) * 2.5, 0.0, 1.0)
 		if k > 0.0:
 			UiStyle.big(self, Vector2(90 + 30.0 * (1.0 - k), v.y - 190), p.d["regioes"][a.ilha["regiao"]]["nome"], 60, Color(UiStyle.CREAM, k), -1, -1)
-			_t(Vector2(94 + 30.0 * (1.0 - k), v.y - 138), "%d baús nesta ilha" % a.ilha["n_baus"], 24, Color(UiStyle.GOLD, k), -1)
+			_t(Vector2(94 + 30.0 * (1.0 - k), v.y - 138), SfTexto.t("%d baús nesta ilha") % a.ilha["n_baus"], 24, Color(UiStyle.GOLD, k), -1)
 		var f: float = SfAbertura.FIM - a.t
 		if f < 3.0:
 			var x := f - floorf(f)
@@ -767,6 +797,7 @@ func _abertura(a: SfAbertura, p: SfPartida, v: Vector2) -> void:
 ## Marca de acerto no meio do alvo.
 var _x_t := 0.0
 var _perf_t := 0.0
+var _esp_cheio := false
 var _rastro := 1.0
 var _salva := [0, 0, 0.0]      ## balas, acertos, segundos que ainda aparece
 var _alc_t := 0.0
@@ -844,16 +875,16 @@ func _topo(p: SfPartida, n: SfNavio, v: Vector2) -> void:
 	_t(c + Vector2(L + 34, 23), "abates", 13)
 	var ult: bool = p.fase >= (p.d["tempestade"] as Array).size()
 	var rubro: bool = p.fechando or ult
-	_t(c + Vector2(0, 30), ("Tempestade fechando, " if p.fechando else "Tempestade em ") + _tempo(p.fase_t) if not ult else "Sem abrigo", 17, RUBRO if rubro else UiStyle.CREAM)
+	_t(c + Vector2(0, 30), (SfTexto.t("Tempestade fechando, ") if p.fechando else SfTexto.t("Tempestade em ")) + _tempo(p.fase_t) if not ult else "Sem abrigo", 17, RUBRO if rubro else UiStyle.CREAM)
 	if p.fora(n.pos) and n.vivo:
 		var q := "Volte para o abrigo"
 		if n.pos.y < p.chao: q = "A tempestade vem de baixo: suba"
 		elif n.pos.y > p.teto: q = "A tempestade vem de cima: desça"
 		UiStyle.big(self, c + Vector2(0, 66), q, 28, RUBRO)
 	elif n.vivo and p.fechando and p.olho_raio - Vector2(n.pos.x, n.pos.z).distance_to(p.olho) < 260.0:
-		UiStyle.big(self, c + Vector2(0, 62), "Tempestade a %d m" % maxi(0, roundi(p.olho_raio - Vector2(n.pos.x, n.pos.z).distance_to(p.olho))), 22, RUBRO)
+		UiStyle.big(self, c + Vector2(0, 62), SfTexto.t("Tempestade a %d m") % maxi(0, roundi(p.olho_raio - Vector2(n.pos.x, n.pos.z).distance_to(p.olho))), 22, RUBRO)
 	elif ao_abrigo > 0.0:
-		_t(c + Vector2(0, 53), "Abrigo a %d m" % roundi(ao_abrigo), 15, Color(1, 1, 1, 0.8))
+		_t(c + Vector2(0, 53), SfTexto.t("Abrigo a %d m") % roundi(ao_abrigo), 15, Color(1, 1, 1, 0.8))
 
 ## Carta do mundo: aparece no centro enquanto M está apertado. Fora isso, a bússola basta.
 func _mapa(p: SfPartida, n: SfNavio, v: Vector2) -> void:
@@ -972,10 +1003,22 @@ func _painel(p: SfPartida, n: SfNavio, v: Vector2) -> void:
 	_t(a + Vector2(0, -16), "Vida", 17, UiStyle.CREAM, -1)
 	UiStyle.big(self, a + Vector2(larg, -16), "%d / %d" % [ceili(n.casco), roundi(n.casco_max)], 20, cor if f <= 0.55 else UiStyle.CREAM, -1, 1)
 	# habilidades, à esquerda do mostrador
-	var x := v.x - 430.0
+	var x := v.x - 508.0
 	for h: Array in [["h1", "1"], ["h2", "2"]]:
 		_casa(Vector2(x, v.y - 92), n.c[h[0]]["icone"], h[1], n.espera[h[0]], float(n.c[h[0]]["recarga"]))
 		x += 78
+	# especial: maior, com a carga correndo em volta; pronto, pulsa
+	var esp := Vector2(x + 8, v.y - 100)
+	var cheio := n.especial >= 1.0
+	if cheio:
+		var u := fmod(Time.get_ticks_msec() * 0.001, 1.1) / 1.1
+		_arco(esp, 42.0 + 14.0 * u, 0.0, 360.0, Color(UiStyle.GOLD, 0.8 * (1.0 - u)), 4.0)
+	_arco(esp, 43.0, 0.0, 360.0, Color(0.05, 0.03, 0.03, 0.7), 8.0)
+	_arco(esp, 43.0, -90.0, -90.0 + 360.0 * n.especial, UiStyle.GOLD, 5.0)
+	_casa(esp, n.c["h3"]["icone"], "3", 0.0, 1.0, cheio or n.rajada_t > 0.0)
+	if not cheio and n.especial > 0.0:
+		UiStyle.big(self, esp, "%d%%" % floori(n.especial * 100.0), 18)
+	x += 94
 	_casa(Vector2(x, v.y - 92), "i_remendo", "R", n.kit_t, float(p.d["navio"]["kit_seg"]), n.kits > 0)
 	if n.kits > 1:
 		_t(Vector2(x + 26, v.y - 118), "x%d" % n.kits, 16)
@@ -1014,10 +1057,10 @@ func _linha_item(x: float, y: float, larg: float, l: Dictionary) -> void:
 	var q := 1.0 if l["bom"] else -1.0      # seta para cima ou para baixo: não depende só da cor
 	UiStyle.tri(self, s + Vector2(0, -6 * q), s + Vector2(7, 5 * q), s + Vector2(-7, 5 * q), cor)
 	if l["de"] < 0.0:
-		_t(Vector2(x + 24, y), l["nome"] if l["para"] > 0.0 else "Perde: %s" % (l["nome"] as String).to_lower(), 17, cor, -1)
+		_t(Vector2(x + 24, y), l["nome"] if l["para"] > 0.0 else SfTexto.t("Perde: %s") % SfTexto.t(l["nome"]).to_lower(), 17, cor, -1)
 		return
 	_t(Vector2(x + 24, y), l["nome"], 17, UiStyle.PALE, -1)
-	var casa := func(f: float) -> String: return str(roundi(f)) if absf(f) >= 20.0 else ("%.1f" % f).replace(".", ",")
+	var casa := func(f: float) -> String: return str(roundi(f)) if absf(f) >= 20.0 else ("%.1f" % f).replace(".", SfTexto.virgula())
 	_t(Vector2(x + larg, y), ("%s → %s%s" % [casa.call(l["de"]), casa.call(l["para"]), l["un"]]) if l["de"] > 0.0 else "%s%s" % [casa.call(l["para"]), l["un"]], 17, cor, 1)
 
 ## Fichas à esquerda: o que acabou de entrar e a troca que espera resposta. Segurando I, o navio inteiro.
@@ -1037,7 +1080,7 @@ func _itens(n: SfNavio, v: Vector2) -> void:
 		draw_rect(Rect2(r.position, Vector2(5, h)), UiStyle.GOLD)
 		var x := r.position.x + 22
 		var y := r.position.y + 24
-		UiStyle.big(self, Vector2(x, y), "Trocar? %s" % SfDados.LUGAR[n.lugar_de(it)], 20, UiStyle.GOLD, -1, -1)
+		UiStyle.big(self, Vector2(x, y), SfTexto.t("Trocar? %s") % SfDados.lugar(n.lugar_de(it)), 20, UiStyle.GOLD, -1, -1)
 		_t(Vector2(r.end.x - 16, y), "%d s" % ceili(it["t"]), 17, UiStyle.PALE, 1)
 		for k in 2:
 			var q: Dictionary = [tem, it][k]
@@ -1053,7 +1096,7 @@ func _itens(n: SfNavio, v: Vector2) -> void:
 		UiStyle.key_tag(self, Vector2(x + 10, y), "G")
 		_t(Vector2(x + 30, y), "trocar", 17, UiStyle.CREAM, -1)
 		UiStyle.key_tag(self, Vector2(x + 132, y), "F")
-		_t(Vector2(x + 152, y), "ficar com a sua, +%d de sucata" % (int(SfDados.d["saque"]["desmanche"]) * int(it["grau"])), 17, UiStyle.CREAM, -1)
+		_t(Vector2(x + 152, y), SfTexto.t("ficar com a sua, +%d de sucata") % (int(SfDados.d["saque"]["desmanche"]) * int(it["grau"])), 17, UiStyle.CREAM, -1)
 		base = r.position.y - 10
 	for g: Array in jogo.hud._ganhos:
 		var ls: Array = g[1]
@@ -1065,7 +1108,7 @@ func _itens(n: SfNavio, v: Vector2) -> void:
 		draw_rect(r, Color(0.07, 0.05, 0.05, 0.72))
 		draw_rect(Rect2(r.position, Vector2(5, h)), VERDE)
 		UiStyle.slot(self, SfDados.ficha(g[0])["icone"], r.position + Vector2(38, 28), 34, cor)
-		_t(r.position + Vector2(64, 19), "Equipou: %s" % SfDados.LUGAR[n.lugar_de(g[0])].to_lower(), 14, VERDE, -1)
+		_t(r.position + Vector2(64, 19), SfTexto.t("Equipou: %s") % SfDados.lugar(n.lugar_de(g[0])).to_lower(), 14, VERDE, -1)
 		_t(r.position + Vector2(64, 38), SfDados.nome_item(g[0]), 18, cor, -1)
 		for k in ls.size():
 			_linha_item(r.position.x + 22, r.position.y + 64 + k * 25.0, larg - 40, ls[k])
@@ -1081,10 +1124,10 @@ func _meu_navio(n: SfNavio, v: Vector2) -> void:
 		var at := Vector2(r.position.x + 60, y)
 		if it.is_empty():
 			UiStyle.slot(self, "", at, 46, Color(1, 1, 1, 0.35))
-			_t(at + Vector2(38, 0), "%s: vazio, procure nos baús" % SfDados.LUGAR[l], 17, UiStyle.DIM, -1)
+			_t(at + Vector2(38, 0), SfTexto.t("%s: vazio, procure nos baús") % SfDados.lugar(l), 17, UiStyle.DIM, -1)
 		else:
 			UiStyle.slot(self, SfDados.ficha(it)["icone"], at, 46, SfDados.CORES[int(it["grau"])])
-			_t(at + Vector2(38, -12), "%s (%s, %s)" % [SfDados.nome_item(it), (SfDados.LUGAR[l] as String).to_lower(), SfDados.GRAU[int(it["grau"])]], 18, SfDados.CORES[int(it["grau"])], -1)
+			_t(at + Vector2(38, -12), "%s (%s, %s)" % [SfDados.nome_item(it), SfDados.lugar(l).to_lower(), SfTexto.t(SfDados.GRAU[int(it["grau"])])], 18, SfDados.CORES[int(it["grau"])], -1)
 			_t(at + Vector2(38, 12), SfDados.efeito(it), 16, UiStyle.PALE, -1)
 		y += 66
 	var nu := n.numeros()
@@ -1093,7 +1136,7 @@ func _meu_navio(n: SfNavio, v: Vector2) -> void:
 		if nu[k][0] < 0.05:
 			continue
 		_t(Vector2(r.position.x + 600, y), k, 17, UiStyle.PALE, -1)
-		_t(Vector2(r.end.x - 34, y), "%d%s" % [roundi(nu[k][0]), nu[k][1]] if nu[k][0] >= 20.0 else ("%.1f%s" % [nu[k][0], nu[k][1]]).replace(".", ","), 17, UiStyle.GOLD, 1)
+		_t(Vector2(r.end.x - 34, y), "%d%s" % [roundi(nu[k][0]), nu[k][1]] if nu[k][0] >= 20.0 else ("%.1f%s" % [nu[k][0], nu[k][1]]).replace(".", SfTexto.virgula()), 17, UiStyle.GOLD, 1)
 		y += 28
 
 ## Mira: o anel fecha enquanto firma. Traços finos e cinza, fora do alcance; anel dourado cheio com cantos, o tiro chega;
@@ -1113,7 +1156,7 @@ func _mira(p: SfPartida, n: SfNavio, a: Variant, c: Vector2) -> void:
 	var cor := UiStyle.GOLD if chega else Color(0.86, 0.88, 0.92, 0.6)
 	var aviso := ""
 	if not chega:
-		aviso = "Fugindo: não alcança" if dist <= alc else "Longe: faltam %d m" % ceili(dist - alc)
+		aviso = "Fugindo: não alcança" if dist <= alc else SfTexto.t("Longe: faltam %d m") % ceili(dist - alc)
 	elif dist > alc:
 		aviso = "Vindo: já pode atirar"
 	if p.perfeito(n):      # a hora de soltar
@@ -1155,12 +1198,12 @@ func _mira(p: SfPartida, n: SfNavio, a: Variant, c: Vector2) -> void:
 		var frente_ := n.frente().dot(v) > 0.0
 		var dir := 1.0 if (n.direita().dot(v) > 0.0) != frente_ else -1.0      # o giro mais curto até o costado
 		if chega:
-			aviso = "Vire: %s" % ("D" if dir > 0.0 else "A")
+			aviso = SfTexto.t("Vire: %s") % ("D" if dir > 0.0 else "A")
 		var x := c + Vector2(dir * (r + 22.0), 0)
 		UiStyle.tri(self, x + Vector2(dir * 20.0, 0), x + Vector2(0, -13), x + Vector2(0, 13), UiStyle.GOLD)
 	var sv: Array = jogo.hud._salva
 	if sv[2] > 0.0 and sv[0] > 0 and sv[2] < 1.0:      # quantas balas da última salva acertaram
-		_t(c - Vector2(0, r + 70.0), "%d de %d" % [mini(sv[1], sv[0]), sv[0]], 20, Color(VERDE if sv[1] >= sv[0] * 0.7 else (UiStyle.GOLD if sv[1] > 0 else Color(0.8, 0.82, 0.86)), clampf(sv[2] * 3.0, 0.0, 1.0)))
+		_t(c - Vector2(0, r + 70.0), SfTexto.t("%d de %d") % [mini(sv[1], sv[0]), sv[0]], 20, Color(VERDE if sv[1] >= sv[0] * 0.7 else (UiStyle.GOLD if sv[1] > 0 else Color(0.8, 0.82, 0.86)), clampf(sv[2] * 3.0, 0.0, 1.0)))
 	if jogo.hud._perf_t > 0.0:
 		_t(c - Vector2(0, r + 46.0), "Perfeito!", 24, Color(VERDE, clampf(jogo.hud._perf_t * 3.0, 0.0, 1.0)))
 	if aviso != "":
@@ -1246,15 +1289,15 @@ func _contexto(p: SfPartida, n: SfNavio, v: Vector2) -> void:
 
 func _ajuda(v: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, v), Color(0, 0, 0, 0.45))
-	var r := Rect2(v.x / 2 - 330, v.y / 2 - 318, 660, 636)
+	var r := Rect2(v.x / 2 - 330, v.y / 2 - 334, 660, 668)
 	UiStyle.board(self, r)
 	UiStyle.big(self, Vector2(v.x / 2, r.position.y + 42), "Comandos" if jogo.online else "Pausa", 38)
 	var y := r.position.y + 92
-	for l: Array in [["W S", "acelerar e frear"], ["A D", "virar"], ["Q E", "subir e descer"], ["Espaço", "segure e solte quando o anel ficar verde"], ["Mouse", "clique num navio para mirar nele, segure e solte"], ["Tab", "trocar de alvo (ou roda do mouse)"], ["1 2", "habilidades do navio"], ["R", "kit de reparo"], ["G F", "trocar a peça ou ficar com a sua"], ["I", "segure para ver as peças e os números do navio"], ["Z X C", "gastar sucata em canhões, motor e casco"], ["Setas", "olhar em volta (ou botão direito do mouse)"], ["M", "segure para ver o mapa"], ["N", "ligar e desligar o som"], ["F11", "tela cheia"]]:
+	for l: Array in [["W S", "acelerar e frear"], ["A D", "virar"], ["Q E", "subir e descer"], ["Espaço", "segure e solte quando o anel ficar verde"], ["Mouse", "clique num navio para mirar nele, segure e solte"], ["Tab", "trocar de alvo (ou roda do mouse)"], ["1 2", "habilidades do navio"], ["3", "especial: enche dando e levando tiros"], ["R", "kit de reparo"], ["G F", "trocar a peça ou ficar com a sua"], ["I", "segure para ver as peças e os números do navio"], ["Z X C", "gastar sucata em canhões, motor e casco"], ["Setas", "olhar em volta (ou botão direito do mouse)"], ["M", "segure para ver o mapa"], ["N", "ligar e desligar o som"], ["F11", "tela cheia"]]:
 		_t(Vector2(v.x / 2 - 170, y), l[0], 20, UiStyle.GOLD, 1)
 		_t(Vector2(v.x / 2 - 150, y), l[1], 20, UiStyle.PALE, -1)
 		y += 31
-	_t(Vector2(v.x / 2, r.end.y - 34), ("Esc continua, a partida não para. M %s." % ("encerra para todos" if jogo.rede.dono else "volta à sala")) if jogo.online else "Esc continua. Enter recomeça. M volta ao menu.", 20, UiStyle.CREAM)
+	_t(Vector2(v.x / 2, r.end.y - 34), (SfTexto.t("Esc continua, a partida não para. M %s.") % (SfTexto.t("encerra para todos") if jogo.rede.dono else SfTexto.t("volta à sala"))) if jogo.online else "Esc continua. Enter recomeça. M volta ao menu.", 20, UiStyle.CREAM)
 
 func _fim(p: SfPartida, v: Vector2) -> void:
 	var eu: SfNavio = jogo.eu
@@ -1263,11 +1306,11 @@ func _fim(p: SfPartida, v: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, v), Color(0.03, 0.02, 0.05, 0.55))
 	var r := Rect2(v.x / 2 - 430, v.y / 2 - 260, 860, 520)
 	UiStyle.board(self, r)
-	UiStyle.big(self, Vector2(v.x / 2, r.position.y + 62), "O céu é seu!" if ganhou else "%dº lugar" % eu.lugar_final, 54, UiStyle.GOLD if ganhou else UiStyle.CREAM)
+	UiStyle.big(self, Vector2(v.x / 2, r.position.y + 62), "O céu é seu!" if ganhou else SfTexto.t("%dº lugar") % eu.lugar_final, 54, UiStyle.GOLD if ganhou else UiStyle.CREAM)
 	var x := r.position.x + 44
 	var y := r.position.y + 138
 	_t(Vector2(x, y), "A partida", 20, UiStyle.SAIL, -1)
-	for l: Array in [["Tempo no céu", _tempo(p.t)], ["Navios afundados", eu.abates], ["Dano causado", roundi(eu.dano_feito)], ["Baús abertos", eu.baus]]:
+	for l: Array in [["Tempo no céu", _tempo(p.t)], [SfTexto.t("Navios afundados"), eu.abates], ["Dano causado", roundi(eu.dano_feito)], [SfTexto.t("Baús abertos"), eu.baus]]:
 		y += 34
 		_t(Vector2(x, y), l[0], 20, UiStyle.PALE, -1)
 		_t(Vector2(x + 340, y), str(l[1]), 20, UiStyle.GOLD, 1)
@@ -1282,10 +1325,10 @@ func _fim(p: SfPartida, v: Vector2) -> void:
 		var nv: Dictionary = g["depois"]
 		y = r.position.y + 366
 		var subiu: bool = nv["nivel"] > g["antes"]["nivel"]
-		UiStyle.big(self, Vector2(r.position.x + 44, y), "%s, nível %d%s" % [nv["patente"], nv["nivel"], ". Subiu de nível!" if subiu else ""], 22, VERDE if subiu else UiStyle.CREAM, -1, -1)
-		_t(Vector2(r.end.x - 44, y), "%d de %d" % [nv["tem"], nv["falta"]], 18, UiStyle.PALE, 1)
+		UiStyle.big(self, Vector2(r.position.x + 44, y), SfTexto.t("%s, nível %d%s") % [nv["patente"], nv["nivel"], SfTexto.t(". Subiu de nível!") if subiu else ""], 22, VERDE if subiu else UiStyle.CREAM, -1, -1)
+		_t(Vector2(r.end.x - 44, y), SfTexto.t("%d de %d") % [nv["tem"], nv["falta"]], 18, UiStyle.PALE, 1)
 		_barra(Rect2(r.position.x + 44, y + 18, 772, 16), float(nv["tem"]) / nv["falta"], UiStyle.GOLD)
 		var novos: Array = g["novos"]
 		if not novos.is_empty():
-			_t(Vector2(v.x / 2, y + 62), ". ".join(novos.slice(0, 3)) + ("" if novos.size() <= 3 else " e mais %d" % (novos.size() - 3)), 20, VERDE)
+			_t(Vector2(v.x / 2, y + 62), ". ".join(novos.slice(0, 3)) + ("" if novos.size() <= 3 else SfTexto.t(" e mais %d") % (novos.size() - 3)), 20, VERDE)
 	_t(Vector2(v.x / 2, r.end.y - 40), "Enter volta à sala" if jogo.online else "Enter joga de novo. M volta ao menu.", 22, UiStyle.CREAM)

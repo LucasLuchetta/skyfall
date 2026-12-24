@@ -12,7 +12,8 @@ config/windows_native_icon="res://icone.ico"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Skyfall"
 boot_splash/bg_color=Color(0.05, 0.04, 0.08, 1)
-boot_splash/show_image=false
+boot_splash/show_image=true
+boot_splash/image="res://assets/ui/carregando.png"
 
 [display]
 

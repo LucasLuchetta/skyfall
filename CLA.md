@@ -1,5 +1,7 @@
 # Acordo de contribuição
 
+[English translation](CLA.en.md). Se os dois textos divergirem, vale este, em português.
+
 Vale para toda melhoria enviada a este repositório. Você aceita ao marcar a caixa do pull request.
 
 "Titular" é Lucas Luchetta. "Contribuição" é todo código, texto técnico ou configuração que você enviar para inclusão no projeto.

@@ -33,6 +33,8 @@ func _init(partida: SfPartida, r: SfRede) -> void:
 			i["alvo"] = num(x["alvo"])
 		if x.has("presos"):
 			i["presos"] = (x["presos"] as Array).map(num)
+		if x.has("vel"):
+			i["vel"] = x["vel"]
 		_ev.append([PODER, num(n), id, i]))
 	p.bau_novo.connect(func(b: SfBau) -> void: _ev.append([BAU, b]))      # quem cria o baú ainda vai acabar de enchê-lo
 	p.bau_aberto.connect(func(b: SfBau, n: SfNavio, s: int, _i: Array) -> void: _ev.append([ABERTO, b.id, num(n), s, b.kit]))
@@ -59,7 +61,7 @@ static func empacotar(o: SfComando, part: SfPartida) -> PackedByteArray:
 	b.encode_s8(0, roundi(clampf(o.frente, -1, 1) * 127))
 	b.encode_s8(1, roundi(clampf(o.giro, -1, 1) * 127))
 	b.encode_s8(2, roundi(clampf(o.subir, -1, 1) * 127))
-	b[3] = int(o.fogo) | int(o.trocar_alvo) << 1 | int(o.h1) << 2 | int(o.h2) << 3 | int(o.kit) << 4 | int(o.pegar) << 5 | int(o.recusar) << 6
+	b[3] = int(o.fogo) | int(o.trocar_alvo) << 1 | int(o.h1) << 2 | int(o.h2) << 3 | int(o.kit) << 4 | int(o.pegar) << 5 | int(o.recusar) << 6 | int(o.h3) << 7
 	b[4] = maxi(0, ["", "arma", "motor", "casco"].find(o.melhorar))
 	b[5] = 255 if o.alvo == null else part._todos_l.find(o.alvo) & 255
 	return b
@@ -76,6 +78,7 @@ static func abrir(b: PackedByteArray, part: SfPartida) -> SfComando:
 	o.kit = b[3] & 16
 	o.pegar = b[3] & 32
 	o.recusar = b[3] & 64
+	o.h3 = b[3] & 128
 	o.melhorar = ["", "arma", "motor", "casco"][b[4] & 3]
 	o.alvo = part._todos_l[b[5]] if b[5] < part._todos_l.size() else null
 	return o
@@ -102,7 +105,7 @@ func ordem(lugar: int) -> SfComando:
 	if fila.size() > FOLGA:
 		x = fila.pop_front()
 		var q := abrir(x[1], p)
-		for k: String in ["trocar_alvo", "h1", "h2", "kit", "pegar", "recusar"]:
+		for k: String in ["trocar_alvo", "h1", "h2", "h3", "kit", "pegar", "recusar"]:
 			q.set(k, q.get(k) or o.get(k))
 		q.fogo = q.fogo and o.fogo      # soltar é o tiro: não pode se perder
 		if q.melhorar == "":
@@ -191,7 +194,7 @@ func _comum() -> PackedByteArray:
 		s.put_u8(clampi(roundi(f.espera * 20.0), 0, 255))
 	return s.data_array
 
-const MEUS := ["andar", "giro", "subir", "rumo", "lento", "lento_t", "impulso", "impulso_t", "escudo", "escudo_t", "guarda_t", "oculto_t", "batida_t", "kit_t", "carga", "firme_t", "saque_t", "fora_combate", "casco"]
+const MEUS := ["andar", "giro", "subir", "rumo", "lento", "lento_t", "impulso", "impulso_t", "escudo", "escudo_t", "guarda_t", "oculto_t", "batida_t", "kit_t", "carga", "firme_t", "saque_t", "fora_combate", "casco", "especial", "rajada_t"]
 const ESPERAS := ["bombordo", "estibordo", "proa", "h1", "h2"]
 ## O navio do próprio convidado vai inteiro: ele refaz a conta a partir daqui.
 func _so_dele(lugar: int) -> PackedByteArray:

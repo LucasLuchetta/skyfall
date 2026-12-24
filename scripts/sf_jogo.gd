@@ -369,12 +369,16 @@ func _physics_process(dt: float) -> void:
 ## --mede: a cada 10 s de partida, o que este computador acha que está acontecendo. tools/skyfall/rede.sh compara todos.
 var _medida := 10
 var _corr: Array[float] = []
+var _usos := {}
 func _medir_rede() -> void:
+	if not has_meta("conta"):
+		set_meta("conta", true)
+		p.habilidade.connect(func(_n: SfNavio, id: String, _x: Dictionary) -> void: _usos[id] = _usos.get(id, 0) + 1)
 	if rep and rep.correcao > 0.0:
 		_corr.append(rep.correcao)
 		rep.correcao = 0.0
 	if p.t >= _medida or p.fim and _medida < 99999:
-		print("mede %s vivos=%s baus=%d fase=%d abates=%s sucata=%s%s" % ["fim" if p.fim else str(_medida), p.navios.filter(func(n: SfNavio) -> bool: return n.vivo).map(func(n: SfNavio) -> int: return n.id), p.baus.size(), p.fase, p.navios.map(func(n: SfNavio) -> int: return n.abates), p.navios.map(func(n: SfNavio) -> int: return n.sucata), " vencedor=%d" % p.equipe_vencedora if p.fim else ""])
+		print("mede %s vivos=%s baus=%d fase=%d abates=%s sucata=%s%s" % ["fim" if p.fim else str(_medida), p.navios.filter(func(n: SfNavio) -> bool: return n.vivo).map(func(n: SfNavio) -> int: return n.id), p.baus.size(), p.fase, p.navios.map(func(n: SfNavio) -> int: return n.abates), p.navios.map(func(n: SfNavio) -> int: return n.sucata), " vencedor=%d" % p.equipe_vencedora if p.fim else ""], " usos=", ["rajada", "escudo_frota", "escudo_estouro", "dragao_fogo", "correntes", "arpeu", "rouba_almas", "alma_fim"].map(func(k: String) -> int: return _usos.get(k, 0)))
 		if rep and not _corr.is_empty():
 			_corr.sort()
 			print("rede t=%d ping=%d folga=%.1f correcao mediana %.2f m, pior 5%% %.2f, pior %.2f; dano meu %d" % [_medida, rede.ping(), rep._folga, _corr[_corr.size() / 2], _corr[int(_corr.size() * 0.95)], _corr[-1], roundi(eu.dano_feito)])
@@ -534,6 +538,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_TAB: _ordem.trocar_alvo = true
 		KEY_1: _ordem.h1 = true
 		KEY_2: _ordem.h2 = true
+		KEY_3: _ordem.h3 = true
 		KEY_R: _ordem.kit = true
 		KEY_G: _ordem.pegar = true
 		KEY_F: _ordem.recusar = true
@@ -648,6 +653,12 @@ func _process(dt: float) -> void:
 			var tc := SfTempo.ini()
 			_camera(dt)
 			SfTempo.fim("camera", tc)
+		if _args.has("cerco") and not has_meta("cerco"):      # testes: --cerco=RAIO começa a fechar já, com o círculo neste tamanho; --quadros=a,b,c fotografa
+			set_meta("cerco", true)
+			p.olho_raio = float(_args["cerco"])
+			p.fase_t = 0.0
+			for m: String in (_args.get("quadros", "") as String).split(",", false):
+				get_tree().create_timer(float(m)).timeout.connect(func() -> void: get_viewport().get_texture().get_image().save_png((_args["foto"] as String).replace(".png", "_%s.png" % m)))
 		if _args.has("muro"):      # --muro=distância,altura: foto da tempestade de dentro do abrigo, sem HUD
 			var z: PackedStringArray = _args["muro"].split(",")
 			var fora := Vector2.from_angle(2.2)
@@ -709,8 +720,26 @@ func _process(dt: float) -> void:
 		_quadros.append(dt)
 	var quando: String = _args.get("quando", "")      # espera a cena pedida acontecer com o navio da câmera
 	var pronto: bool = quando == "" or _relogio > 50.0 or (quando == "briga" and visto.alvo is SfNavio and visto.pos.distance_to(visto.alvo.pos) < 75.0 and visto.fora_combate < 0.4) or (quando == "fora" and p.fora(visto.pos)) or (quando == "fim" and estado == "fim" and _fim_t < -1.0)
+	if _args.has("olha"):      # testes: câmera girada, em radianos
+		_olhar = Vector2(float(_args["olha"]), 0.15)
+	if _args.has("especial") and estado == "jogo" and _relogio > 3.0 and not has_meta("usou"):      # --especial=h3 --foto=x.png --momentos=0.4,1,2: três inimigos ao lado, em céu aberto
+		set_meta("usou", true)
+		eu.pos = Vector3(p.raio_mapa * 0.45, p.alt_max * 0.8, p.raio_mapa * 0.2)
+		eu.ant = eu.pos
+		var k := 0
+		for n in p.navios:
+			if n.equipe != eu.equipe and k < 3:
+				n.pos = eu.pos + eu.direita() * (k * 34.0 - 26.0) + eu.frente() * (52.0 + k * 9.0)
+				n.ant = n.pos
+				eu.alvo = n if k == 0 else eu.alvo
+				k += 1
+		for m: String in (_args["momentos"] as String).split(","):
+			get_tree().create_timer(0.6 + float(m)).timeout.connect(func() -> void: get_viewport().get_texture().get_image().save_png((_args["foto"] as String).replace(".png", "_%s.png" % m)))
+		get_tree().create_timer(0.6).timeout.connect(func() -> void: p._habilidade(eu, _args["especial"]))
 	if _args.has("foto") and _relogio >= float(_args.get("em", "4")) and pronto:
 		get_viewport().get_texture().get_image().save_png(_args["foto"])
+		if _args.has("falta"):      # testes: textos que apareceram sem tradução
+			print("falta: ", SfTexto.faltam.keys().filter(func(x: String) -> bool: return RegEx.create_from_string("[0-9]").search(x) == null))
 		_quadros.sort()
 		SfTempo.relata(_quadros.size())
 		print("foto nos na arvore %d" % get_tree().get_node_count())

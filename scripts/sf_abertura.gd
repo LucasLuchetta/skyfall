@@ -5,7 +5,7 @@ extends Node3D
 ## Tudo é função do tempo, calculado a cada quadro: nada de passo fixo nem tremor ao acaso, que faziam a cena engasgar.
 ## Espaço, Enter ou Esc pulam.
 
-const CORTE := 4.2
+const CORTE := 5.0
 const SUBIDA := 6.6
 const FREIO := CORTE + 3.2      ## quando entra o nome da ilha
 const FIM := CORTE + SUBIDA
@@ -110,7 +110,7 @@ func passo(dt: float) -> bool:
 	var fx: SfFx = jogo.fx
 	var eu: SfNavio = jogo.eu
 	var s := t - CORTE
-	jogo.mundo._forca = 0.5 if plano() == 0 else 0.12
+	jogo.mundo._forca = 0.34 if plano() == 0 else 0.12
 	_onde = _no_tempo(s)
 	_vel = (_no_tempo(s + 0.03) - _no_tempo(s - 0.03)) / (minf(s + 0.03, SUBIDA) - maxf(s - 0.03, 0.0)) if s > 0.0 and s < SUBIDA else eu.frente() * _v1
 	if s > 0.0:
@@ -121,7 +121,6 @@ func passo(dt: float) -> bool:
 	_uma_vez("vem", s > 0.0, func() -> void: som.tocar("trovao0", -7.0, 0.7))
 	_uma_vez("rompe", s > 0.0 and _onde.y > MAR, func() -> void:
 		som.tocar("explosao", -5.0, 0.6)
-		som.tocar("queda", -9.0, 0.8)
 		var em := Vector3(_onde.x, 6.0, _onde.z)
 		for k in 3:
 			fx.puffs(em, 0, Color(1, 0.96, 0.93, 0.6), 16, 34.0 + k * 14.0, 2.4 + k * 0.4, 30.0 - k * 5.0, Vector3.UP, 28.0 + k * 26.0, 14.0))

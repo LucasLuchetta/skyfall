@@ -17,6 +17,7 @@ var _preso_t := 0.0
 var _onde := Vector3.ZERO
 var _caca := 0.0       ## segundos correndo atrás sem alcançar
 var _larga := 0.0
+var _foge_ate := -99.0
 var _solta := 0.7
 var motivo := ""       ## por que mudou de altura (só para medir)
 var _alt := -999.0     ## altura escolhida na briga
@@ -74,8 +75,10 @@ func _decidir() -> void:
 		destino = alvo_olho if ao_olho < p.olho_raio else olho.lerp(alvo_olho, 0.5)
 		return
 	var minha := _forca(n) + aliados
-	var ferido := n.fracao() < (0.45 if n.kits > 0 else 0.3)
-	if inimigo and ferido and ameaca > _forca(n) * 0.6 and p.vivos() > 2:
+	var ferido := n.fracao() < float(p.d["bots"]["foge"])
+	if inimigo and ferido and ameaca > _forca(n) * 0.6 and p.vivos() > 2 and (p.t < _foge_ate or p.t > _foge_ate + 20.0):
+		if p.t > _foge_ate:      # tenta escapar uma vez; se não der, vira e luta
+			_foge_ate = p.t + float(p.d["bots"]["foge_seg"])
 		meta = "fuga"
 		var foge: Vector3 = (n.pos - inimigo.pos).normalized() * 130.0 + (alvo_olho - n.pos).normalized() * 40.0
 		foge.y *= 0.25      # foge para longe, não para cima
@@ -86,6 +89,10 @@ func _decidir() -> void:
 	if _caca > 16.0 and not perto_fim:
 		_caca = 0.0
 		_larga = p.t + 14.0
+	# quem leva tiro encara, a não ser que esteja em grande desvantagem
+	if inimigo and n.fora_combate < 6.0 and n.ultimo_agressor == inimigo and minha * coragem > ameaca * 0.45:
+		meta = "briga"
+		return
 	if inimigo and (minha * coragem > ameaca * (0.95 if p.fase >= 1 else 1.25) or perto_fim) and (p.t > _larga or n.fora_combate < 1.5):
 		# no começo, equipar vale mais que brigar: só responde a quem está em cima ou já atirou
 		if p.t > float(p.d["bots"]["calma"]) * coragem * p.ritmo or n.pos.distance_to(inimigo.pos) < 45.0 / p.ritmo or (n.fora_combate < 4.0 and n.ultimo_agressor == inimigo):
@@ -190,15 +197,19 @@ func _habilidades(o: SfComando, briga: bool) -> void:
 		"corveta":
 			o.h1 = (briga and q > 70.0 and q < 160.0) or meta == "fuga" or (meta == "abrigo" and p.fora(n.pos))
 			o.h2 = meta == "fuga" or (briga and n.fracao() < 0.5 and n.fora_combate < 1.0)
+			o.h3 = briga and q < n.alcance("bordo") * 0.9
 		"galeao":
 			o.h1 = n.fracao() < 0.72
-			o.h2 = briga and q < 90.0 and n.fora_combate < 1.0
+			o.h2 = briga and q > 30.0 and q < 85.0
+			o.h3 = briga and q < 75.0 and n.fora_combate < 1.0 and n.fracao() < 0.75
 		"junco":
 			o.h1 = briga and q < 115.0
 			o.h2 = (briga or meta == "fuga") and q < 55.0
+			o.h3 = briga and q < 150.0
 		"fantasma":
 			o.h1 = (briga and q > 55.0 and q < 110.0) or meta == "fuga"
-			o.h2 = briga and q < 42.0
+			o.h2 = briga and q < 70.0 and n.fracao() < 0.9
+			o.h3 = briga and q < 60.0
 
 func _pilotar(o: SfComando, ir: Vector3, vel: float, dt: float) -> void:
 	# preso numa pedra: sobe e gira

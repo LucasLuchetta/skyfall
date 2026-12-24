@@ -1,40 +1,49 @@
-# Como contribuir
+# Contributing
 
-Aceitamos **melhorias de código**: correções, desempenho, regras, bots, rede e interface. Não aceitamos modelos, imagens, sons nem história.
+**English** | [Português](CONTRIBUTING.pt-BR.md)
 
-1. Para algo grande, abra antes uma [issue](https://github.com/LucasLuchetta/skyfall/issues) e combine a ideia.
-2. Faça um fork, crie um ramo e mude o código.
-3. Rode os testes abaixo que tenham a ver com a mudança.
-4. Abra o pull request e marque a caixa do [CLA](CLA.md). Com ela, você **cede os direitos** do que enviou e recebe crédito em `CONTRIBUIDORES.md`.
+We accept **code improvements**: fixes, performance, rules, bots, networking and interface. We don't accept models, images, sounds or story.
 
-## Mapa do código
+1. For anything big, open an [issue](https://github.com/LucasLuchetta/skyfall/issues) first and agree on the idea.
+2. Fork the project, create a branch and change the code.
+3. Run the tests below that relate to your change.
+4. Open the pull request and tick the [CLA](CLA.en.md) box. By doing so you **assign the rights** to what you sent and are credited in `CONTRIBUIDORES.md`.
 
-| Arquivo | Papel |
+You can write issues and pull requests in English or Portuguese.
+
+## Code map
+
+| File | Role |
 |---|---|
-| `scripts/sf_partida.gd` | Regras da partida, 30 passos por segundo. Não desenha nada. |
-| `scripts/sf_navio.gd`, `sf_bot.gd`, `sf_fera.gd` | Navio, bots e criaturas |
-| `scripts/sf_jogo.gd` | Junta regras, desenho, teclado e câmera |
-| `scripts/sf_hud.gd`, `sf_vitrine.gd` | Telas e a cena do menu |
-| `scripts/sf_rede.gd`, `sf_encontro.gd` | Salas, códigos, lista e ligação direta |
-| `scripts/sf_transmissor.gd`, `sf_replica.gd` | O que quem hospeda envia e o que o convidado mostra |
-| `scripts/desenho/` | Navios, efeitos e materiais |
-| `data/skyfall.json` | Números do jogo: classes, armas, itens, tempestade |
-| `tools/` | Geradores de modelos, texturas e sons, e os testes |
+| `scripts/sf_partida.gd` | Match rules, 30 steps per second. Draws nothing. |
+| `scripts/sf_navio.gd`, `sf_bot.gd`, `sf_fera.gd` | Ship, bots and creatures |
+| `scripts/sf_jogo.gd` | Ties rules, drawing, keyboard and camera together |
+| `scripts/sf_hud.gd`, `sf_vitrine.gd` | Screens and the menu scene |
+| `scripts/sf_rede.gd`, `sf_encontro.gd` | Rooms, codes, room list and direct connection |
+| `scripts/sf_transmissor.gd`, `sf_replica.gd` | What the host sends and what the guest shows |
+| `scripts/desenho/` | Ships, effects and materials |
+| `data/skyfall.json` | Game numbers: classes, weapons, items, storm |
+| `data/ingles.json` | Translation: the key is the Portuguese sentence |
+| `tools/` | Generators for models, textures and sounds, and the tests |
 
-Quem hospeda calcula a partida, e nada do que chega da rede é tratado como confiável. Mudou o formato das mensagens? Aumente `PROTOCOLO` em `sf_rede.gd`.
+The host computes the match, and nothing that comes from the network is trusted. If you change the message format, raise `PROTOCOLO` in `sf_rede.gd`.
 
-## Desempenho
+## Text
 
-O jogo precisa rodar em vídeo integrado. No HUD, use `draw_primitive`, `draw_rect` e texturas: `draw_circle`, `draw_arc` e polígonos criam uma malha a cada quadro.
+Write the sentence in Portuguese in the code and add its translation to `data/ingles.json`. If it contains `%s` or `%d`, pass it through `SfTexto.t()` first. Running the game with `-- --idioma=en --falta --foto=x.png --em=20` lists anything left untranslated.
 
-## Testes
+## Performance
 
-Precisam do Godot 4.8. Diga onde ele está com `export GODOT=/caminho/do/godot`. No Windows, use o Git Bash.
+The game has to run on integrated graphics. In the HUD, use `draw_primitive`, `draw_rect` and textures: `draw_circle`, `draw_arc` and polygons create a mesh every frame.
 
-| Comando | O que confere |
+## Tests
+
+They need Godot 4.8. Say where it is with `export GODOT=/path/to/godot`. On Windows, use Git Bash.
+
+| Command | What it checks |
 |---|---|
-| `bash tools/testes/arena.sh` | Partidas só de bots, equilíbrio entre as classes |
-| `bash tools/testes/rede.sh 2 30 40,2` | Dois convidados, 30 s, 40 ms de atraso e 2% de perda |
-| `bash tools/testes/salas.sh` | Lista de salas, senha certa e errada |
-| `godot --headless --path . -s res://tools/testes/itens_regra.gd` | Regras dos itens |
-| `godot --headless --path . -s res://tools/testes/trava.gd` | Mira e trava de alvo |
+| `bash tools/testes/arena.sh 3 4 1` | Bot-only matches, balance between classes |
+| `bash tools/testes/rede.sh 2 30 40,2` | Two guests, 30 s, 40 ms of delay and 2% loss |
+| `bash tools/testes/salas.sh` | Room list, right and wrong password |
+| `godot --headless --path . -s res://tools/testes/itens_regra.gd` | Item rules |
+| `godot --headless --path . -s res://tools/testes/trava.gd` | Aim and target lock |
