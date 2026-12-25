@@ -73,6 +73,7 @@ func _tiro_leve(b: Dictionary) -> void:
 	var q: MeshInstance3D
 	if _soltas.is_empty():
 		q = _quad("bala", {"style": 0, "aspect": 3.3, "pal": 0}, SHOT[_cor(b["equipe"])])
+		add_child(q)
 	else:
 		q = _soltas.pop_back()
 		q.set_instance_shader_parameter("tint", SHOT[_cor(b["equipe"])])
