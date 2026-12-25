@@ -53,6 +53,7 @@ func _nuvens() -> void:
 	var R := p.raio_mapa
 	# mar de nuvens em ladrilhos (o que está fora da tela não custa) e uma beirada grossa até o horizonte
 	var m0 := ShaderMaterial.new()
+	_mar = m0
 	m0.shader = preload("res://shaders/sf_mar.gdshader")
 	m0.set_shader_parameter("noise_tex", load("res://assets/textures/fx/ruido.png"))
 	m0.set_shader_parameter("mar", load("res://assets/textures/nuvem/mar.png"))
@@ -235,6 +236,10 @@ func _muralha() -> void:
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
 	var malha := ArrayMesh.new()
+	var corte := VOLTA * 15 * 6      # até a linha 15 a nuvem tapa tudo; dali para cima mistura com o céu
+	arr[Mesh.ARRAY_INDEX] = idx.slice(0, corte)
+	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	arr[Mesh.ARRAY_INDEX] = idx.slice(corte)
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_muro = MeshInstance3D.new()
 	_muro.name = "muro"
@@ -242,9 +247,14 @@ func _muralha() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/sf_muralha.gdshader")
 	m.set_shader_parameter("noise_tex", WorldBuilder.noise_texture())
-	m.set_shader_parameter("cloud", load("res://assets/textures/nuvem/nuvem.png"))
+	m.set_shader_parameter("volume", load("res://assets/textures/nuvem/tempestade.png"))
 	m.set_shader_parameter("sol", WorldBuilder.sun.global_basis.z)
-	_muro.material_override = m
+	var copa := m.duplicate() as ShaderMaterial
+	copa.shader = Shader.new()
+	copa.shader.code = m.shader.code.replace("//COPA ", "")
+	copa.render_priority = -10      # atrás de fumaça, chuva e tampas
+	_muro.set_surface_override_material(0, m)
+	_muro.set_surface_override_material(1, copa)
 	add_child(_muro)
 	for k in 2:
 		var t := MeshInstance3D.new()
@@ -403,6 +413,8 @@ var _raio := 1000.0
 var _raio_em := Vector3(0, -999, 0)
 var _giro := 0.0
 var _dentro := 0.0
+var _brasa := 0.0
+var _mar: ShaderMaterial
 var _ar := 0.0      ## o quanto a neblina já virou a de dentro
 
 func desenhar(dt: float) -> void:
@@ -432,14 +444,19 @@ func desenhar(dt: float) -> void:
 	_faisca.visible = _luz > 0.35 and _dentro < 0.5
 	(_faisca.material_override as StandardMaterial3D).albedo_color = Color(0.8, 0.86, 1.0, clampf(pisca * 1.6, 0.0, 1.0))
 	_muro.position = Vector3(_olho.x, 0.0, _olho.y)
-	var mm := _muro.material_override as ShaderMaterial
-	mm.set_shader_parameter("raio", r)
-	mm.set_shader_parameter("forca", smoothstep(0.0, 1.0, _forca))
-	mm.set_shader_parameter("alto", p.alt_max * 1.7)
-	mm.set_shader_parameter("giro", _giro)
-	mm.set_shader_parameter("dentro", _dentro)
-	mm.set_shader_parameter("fechando", move_toward(float(mm.get_shader_parameter("fechando")) if mm.get_shader_parameter("fechando") != null else 0.0, float(p.fechando), dt * 0.5))
-	mm.set_shader_parameter("raio_em", Vector4(_raio_em.x, _raio_em.y, _raio_em.z, pisca * 1.5))
+	_mar.set_shader_parameter("centro", _olho)
+	_mar.set_shader_parameter("raio", r)
+	_mar.set_shader_parameter("forca", smoothstep(0.12, 1.0, _forca))
+	_brasa = move_toward(_brasa, float(p.fechando), dt * 0.5)
+	for k in 2:
+		var mm := _muro.get_surface_override_material(k) as ShaderMaterial
+		mm.set_shader_parameter("raio", r)
+		mm.set_shader_parameter("forca", smoothstep(0.0, 1.0, _forca))
+		mm.set_shader_parameter("alto", p.alt_max * 1.7)
+		mm.set_shader_parameter("giro", _giro)
+		mm.set_shader_parameter("dentro", _dentro)
+		mm.set_shader_parameter("fechando", _brasa)
+		mm.set_shader_parameter("raio_em", Vector4(_raio_em.x, _raio_em.y, _raio_em.z, pisca * 1.5))
 	if cam:
 		_chuva.global_position = cam.global_position - cam.global_basis.z * 22.0 + Vector3(0, 14, 0)
 	_chuva.emitting = _dentro > 0.25
@@ -461,7 +478,7 @@ func desenhar(dt: float) -> void:
 		var bm := _bolha.material_override as ShaderMaterial
 		bm.set_shader_parameter("dentro", _dentro)
 		var sai := Vector3(_olho.x - cam.global_position.x, 0, _olho.y - cam.global_position.z).normalized()
-		for q: ShaderMaterial in [bm, mm]:
+		for q: ShaderMaterial in [bm, _muro.get_surface_override_material(0), _muro.get_surface_override_material(1)]:
 			q.set_shader_parameter("cor", breu)
 			q.set_shader_parameter("saida", sai)
 	for k in 2:

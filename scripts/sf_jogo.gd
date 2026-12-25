@@ -96,7 +96,7 @@ func _ready() -> void:
 						diz[0] = s
 						print(s))
 			if _args["sala"] == "criar":
-				rede.criar(mapa, trio, classe, _args.has("aberta"), _args.get("senha", ""))
+				rede.criar(mapa, trio, classe, _args.get("senha", ""))
 			elif _args["sala"] == "lista":      # testes: entra na sala da lista cujo dono se chama --de=NOME
 				rede._lista_ate = INF
 				rede.mudou.connect(func() -> void:
@@ -337,6 +337,8 @@ func _passo(dt: float) -> void:
 	if trans:
 		trans.enviar()
 	_passo_pior = maxf(_passo_pior, (Time.get_ticks_usec() - ini) / 1000.0 if _relogio > 3.0 else 0.0)
+	_vg["fis"] += (Time.get_ticks_usec() - ini) / 1000.0
+	_vg["fis_n"] += 1
 	_passo_ms = lerpf(_passo_ms, (Time.get_ticks_usec() - ini) / 1000.0, 0.1)
 
 ## Quadro atrasado não pode pedir uma montanha de passos de uma vez: isso atrasava o seguinte, e um engasgo virava queda longa.
@@ -577,6 +579,9 @@ func _copiar(n: SfNavio) -> void:
 ## Resolução do 3D acompanha a folga da placa de vídeo (0,8 / 0,7 / 0,6). O HUD não muda.
 var _gpu_ms := 11.0
 var _escala_t := 3.0
+var _espera := 8.0
+var _desde_troca := 0.0
+var _subiu := false
 var _linha := []
 func _adaptar(dt: float) -> void:
 	if _args.has("fixo"):
@@ -585,21 +590,118 @@ func _adaptar(dt: float) -> void:
 	_gpu_ms = lerpf(_gpu_ms, minf(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()), 40.0), 1.0 - exp(-2.5 * dt))
 	CombatFx.quanto = move_toward(CombatFx.quanto, clampf(remap(_gpu_ms, 10.0, 18.0, 1.0, 0.45), 0.45, 1.0), dt * 1.5)      # a fumaça afina primeiro
 	_escala_t -= dt
+	_desde_troca += dt
 	if _escala_t > 0.0:
 		return
 	var nova := vp.scaling_3d_scale
 	if _gpu_ms > 13.0:
-		nova = maxf(0.5, nova - 0.1)
-	elif _gpu_ms < 11.0:
-		nova = minf(0.8, nova + 0.1)
+		# vai direto ao tamanho que cabe: cada troca recria as texturas da tela e custa um tranco
+		nova = clampf(floorf(nova * sqrt(12.0 / _gpu_ms) * 10.0 + 0.3) * 0.1, 0.5, nova - 0.1) if nova > 0.55 else nova
+		if _subiu:      # a última subida não coube: demora mais para tentar outra vez
+			_espera = minf(_espera * 2.0, 60.0)
+			_subiu = false
+	elif _gpu_ms < 10.0 and nova < 0.75 and _desde_troca > _espera:
+		nova += 0.1
 	if absf(nova - vp.scaling_3d_scale) > 0.01:
+		if _args.has("vigia"):
+			print("vigia escala %.2f -> %.2f aos %.1f s" % [vp.scaling_3d_scale, nova, _relogio])
+		_subiu = nova > vp.scaling_3d_scale
 		vp.scaling_3d_scale = nova
 		var aperto := nova < 0.65      # resolução já baixa: menos triângulos ao longe e sombra só por perto
 		vp.mesh_lod_threshold = 4.0 if aperto else _lod
 		WorldBuilder.sun.directional_shadow_max_distance = 120.0 if aperto else 240.0
-		_escala_t = 0.9 if _gpu_ms > 13.0 else 8.0      # desce logo, a briga não espera; sobe com calma
+		_escala_t = 2.0      # desce logo, a briga não espera; sobe com calma
+		_desde_troca = 0.0
+
+## --vigia=segundos: em cada quadro acima de 24 ms diz quem gastou; a cada 10 s, a memória.
+var _vg := {"t": 0.0, "proc": 0.0, "fis": 0.0, "fis_n": 0, "pipe": 0, "nos": 0, "q": [], "pas": 0.0}
+func _vigia(dt: float) -> void:
+	var vr := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vr, true)
+	var pipe := 0
+	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		pipe += RenderingServer.get_rendering_info(k)
+	var nos := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_vg["q"].append(dt)
+	if _args.has("alterna") and _relogio > float(_args.get("desde", "20.6")):      # --alterna=1: esconde uma parte por vez, 0,8 s cada, na mesma briga
+		var casos := ["tudo", "part. efeitos", "part. navios", "vento", "efeitos", "hud", "navios", "ilhas", "tempestade", "sombra", "som"]
+		var fatia := fmod(_relogio, 0.8)
+		var caso: String = casos[int(_relogio / 0.8) % casos.size()]
+		if fatia > 0.25:
+			(_vg.get_or_add("casos", {}) as Dictionary).get_or_add(caso, []).append([dt * 1000.0, (_vg["pre"] - _vg["ini"]) / 1000.0, (_vg["pos"] - _vg["pre"]) / 1000.0, (Time.get_ticks_usec() - _vg["pos"]) / 1000.0, RenderingServer.viewport_get_measured_render_time_gpu(vr), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
+		fx.visible = caso != "efeitos"
+		for g in fx.get_children():
+			if g is Fagulhas:
+				g.visible = caso != "part. efeitos"
+		hud.visible = caso != "hud"
+		WorldBuilder.sun.shadow_enabled = caso != "sombra"
+		for vv: Node3D in vistas.values():
+			vv.visible = caso != "navios"
+			if fatia < 0.1:
+				for g: Node3D in vv.find_children("*", "CPUParticles3D", true, false):
+					g.visible = caso != "part. navios"
+		for n in mundo.get_children():
+			if n is GPUParticles3D and n != mundo._chuva:
+				n.visible = caso != "vento"
+			elif n.get_child_count() > 6:
+				n.visible = caso != "ilhas"
+		mundo._muro.visible = caso != "tempestade"
+		AudioServer.set_bus_mute(0, caso == "som")
+	if dt > 0.024 and _relogio > 2.0:
+		print("vigia %5.1f s: %3.0f ms | meu quadro %4.1f | regras %4.1f em %d | envio %4.1f + %4.1f | video %4.1f | compilou %d | nos %+d" % [_relogio, dt * 1000.0, _vg["proc"], _vg["fis"], _vg["fis_n"], RenderingServer.viewport_get_measured_render_time_cpu(vr), RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vr), pipe - _vg["pipe"], nos - _vg["nos"]])
+	_vg["pipe"] = pipe
+	_vg["nos"] = nos
+	_vg["fis"] = 0.0
+	_vg["fis_n"] = 0
+	for m: float in [10.0, 20.0, 24.0, 38.0]:      # marcas para contar ciclos de CPU por fora
+		if _relogio >= m and not _vg.has("m%.0f" % m):
+			_vg["m%.0f" % m] = true
+			print("marca %.0f %.3f %d" % [m, Time.get_unix_time_from_system(), Engine.get_process_frames()])
+	_vg["t"] -= dt
+	if _vg["t"] <= 0.0:
+		_vg["t"] = 10.0
+		var q: Array = _vg["q"]
+		q.sort()
+		var m := func(k: int) -> float: return Performance.get_monitor(k) / 1048576.0
+		print("vigia memoria %3.0f s: estatica %4.0f MB, video %4.0f (texturas %4.0f, malhas %4.0f) | objetos %d nos %d soltos %d recursos %d | quadro %.0f ms, 1%% pior %.0f" % [_relogio, m.call(Performance.MEMORY_STATIC), m.call(Performance.RENDER_VIDEO_MEM_USED), m.call(Performance.RENDER_TEXTURE_MEM_USED), m.call(Performance.RENDER_BUFFER_MEM_USED), Performance.get_monitor(Performance.OBJECT_COUNT), nos, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT), q[q.size() / 2] * 1000.0, q[int(q.size() * 0.99)] * 1000.0])
+		_vg["q"] = []
+	if _args.has("vezes") and _relogio > 9.0:      # --vezes=N: recomeça a partida N vezes, para ver se a memória volta
+		var ja: int = Engine.get_meta("vezes", 0)
+		print("vigia volta %d: estatica %.0f MB, video %.0f, objetos %d, nos %d, recursos %d" % [ja, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.OBJECT_COUNT), nos, Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)])
+		Engine.set_meta("vezes", ja + 1)
+		if ja + 1 >= int(_args["vezes"]):
+			get_tree().quit()
+		else:
+			reiniciar.call_deferred(true)
+			_args.erase("vigia")
+		return
+	if _relogio > float(_args["vigia"]):
+		for k: String in _vg.get("casos", {}):
+			var aa: Array = _vg["casos"][k]
+			var s := "alterna sem %-14s %4d quadros" % [k, aa.size()] if k != "tudo" else "alterna TUDO LIGADO        %4d quadros" % aa.size()
+			for c in 6:
+				var v := aa.map(func(x: Array) -> float: return x[c])
+				v.sort()
+				s += " | %s %.1f" % [["quadro", "scripts", "desenho", "resto", "video", "chamadas"][c], v[v.size() / 2]]
+			print(s)
+		get_tree().quit()
 
 func _process(dt: float) -> void:
+	if not _args.has("vigia"):
+		_quadro(dt)
+		return
+	if not _vg.has("pre"):
+		_vg["pre"] = 0
+		_vg["pos"] = 0
+		RenderingServer.frame_pre_draw.connect(func() -> void: _vg["pre"] = Time.get_ticks_usec())
+		RenderingServer.frame_post_draw.connect(func() -> void: _vg["pos"] = Time.get_ticks_usec())
+	_vigia(dt)
+	var i0 := Time.get_ticks_usec()
+	_vg["ini"] = i0
+	_quadro(dt)
+	_vg["proc"] = (Time.get_ticks_usec() - i0) / 1000.0
+
+func _quadro(dt: float) -> void:
 	_relogio += dt
 	if _args.has("inicia") and rede.dono and rede.estado == "sala" and rede.gente.size() >= int(_args["inicia"]):      # testes: começa com N pessoas
 		_args.erase("inicia")
@@ -618,7 +720,7 @@ func _process(dt: float) -> void:
 			var perto := q < 280.0 or n == visto
 			if v.get_meta("perto", true) != perto:
 				v.set_meta("perto", perto)
-				for f: Node3D in v.find_children("*", "GPUParticles3D", true, false) + v.find_children("*", "Light3D", true, false):
+				for f: Node3D in v.find_children("*", "CPUParticles3D", true, false) + v.find_children("*", "Light3D", true, false):
 					f.visible = perto
 			if (q > (1000.0 if abertura == null else 2600.0) or abertura and abertura.escondido(n)) and n != visto:
 				v.visible = false
@@ -896,7 +998,7 @@ func _rodizio(dt: float) -> void:
 	WorldBuilder.sun.directional_shadow_max_distance = 120.0 if agora == "sombra 120" else 240.0
 	WorldBuilder.env.glow_enabled = agora != "sem brilho"
 	get_viewport().mesh_lod_threshold = {"lod 2": 2.0, "lod 4": 4.0}.get(agora, _lod)
-	for g: Node3D in get_tree().root.find_children("*", "GPUParticles3D", true, false):
+	for g: Node3D in get_tree().root.find_children("*", "GPUParticles3D", true, false) + get_tree().root.find_children("*", "CPUParticles3D", true, false):
 		g.visible = agora != "sem particulas"
 	if _rz["v"] >= 4:
 		for k: String in casos:

@@ -87,6 +87,8 @@ func _tiro_leve(b: Dictionary) -> void:
 ## e no meio da briga isso travava o jogo por até 0,3 s.
 const ETAPAS := 9
 func aquecer(etapa: int, em: Vector3) -> void:
+	if etapa == 0:
+		encher_reserva()
 	var v := Vector3(0, 0, -1)
 	var s: ShipState = vistas[eu].state
 	if etapa < 6:

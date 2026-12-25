@@ -22,10 +22,9 @@ Choose **Play online** in the menu.
 
 | I want to | How |
 |---|---|
-| Join any room | Pick one from the list. A lock means it needs a password. |
 | Invite a friend | Create a room, press **C** and send the invite. They join with the code. |
-| Host an open room | Anyone can join from the list. |
-| Host a private room | It shows a lock and asks for a password. With no password it stays unlisted, and only the code gets people in. |
+| Host a room with a password | It shows in the list with a lock. Joining takes the password (at least 6 characters) or the code. |
+| Host a room without a password | It stays off the online list. Only people with the code can join. |
 
 Bots fill the empty slots. Everyone needs the same version of the game.
 
@@ -33,7 +32,7 @@ If a friend can't join, swap: whoever was joining creates the room. Some network
 
 ### Privacy
 
-Computers connect directly to each other. This means **people in the same room can see each other's IP address**. In an open room, that includes anyone who joins.
+Computers connect directly to each other. This means **people in the same room can see each other's IP address**. Share the code and password only with people you know.
 
 To find each other, games use two public services: [ntfy.sh](https://ntfy.sh), which passes the addresses along encrypted and carries the room list, and STUN servers from Google and Cloudflare, which tell you the address you have on the internet. The game collects nothing else.
 

@@ -38,7 +38,7 @@ var _lados: Array = []        ## [nó, lado]: metades, com o pivô no rasgo
 var _mastros: Array = []      ## [nó, eixo, atraso, base]
 var _panos: Array[ShaderMaterial] = []
 var _pecas: Array[MeshInstance3D] = []
-var _fogo: Array[GPUParticles3D] = []
+var _fogo: Array[Fagulhas] = []
 var _luz: OmniLight3D
 var _marcos := {}
 

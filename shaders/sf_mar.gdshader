@@ -11,6 +11,9 @@ uniform vec3 longe_sol : source_color = vec3(1.0, 0.76, 0.56);
 uniform vec3 longe_op : source_color = vec3(0.62, 0.66, 0.86);
 const float LADO = 1400.0;
 const float ALTO = 150.0;
+uniform vec2 centro = vec2(0.0);      // o círculo da tempestade: a sombra dela chega antes da muralha
+uniform float raio = 100000.0;
+uniform float forca = 0.0;
 varying vec3 w;
 varying float macro;
 vec2 anda(vec2 p) { return p / LADO + TIME * vec2(0.0011, 0.0005); }
@@ -39,5 +42,8 @@ void fragment() {
 	c += vec3(1.0, 0.58, 0.3) * contra * (0.12 + 0.75 * smoothstep(0.45, 0.8, g.a) * (1.0 - max(dot(n, v), 0.0)));
 	float lado = dot(normalize(-v.xz + 1e-5), normalize(sol.xz)) * 0.5 + 0.5;
 	c = mix(c, mix(longe_op, longe_sol, smoothstep(0.25, 1.0, lado)), 1.0 - exp(-dist * 0.0004));
+	float d = length(w.xz - centro) - raio;
+	float s = forca * smoothstep(-min(520.0, raio * 0.8), 20.0, d + (g.b - 0.5) * 90.0);
+	c = mix(c, vec3(0.02, 0.026, 0.062) + vec3(0.13, 0.13, 0.22) * luz * luz, s * 0.94);
 	ALBEDO = c;
 }

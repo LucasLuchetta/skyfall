@@ -2,7 +2,7 @@ class_name SfRede
 extends Node
 ## Jogar com amigos. Quem cria a sala calcula a partida; os outros mandam ordens e recebem o que aconteceu.
 ## Entra-se por um código curto: SfEncontro troca os endereços e os computadores se ligam direto (ENet, UDP).
-## Sala aberta ou com senha aparece na lista para todos; sem senha, só entra quem tem o código. Na mesma casa aparece sempre. Fica vivo entre as cenas. Nada do que chega da rede é confiável.
+## Sala com senha aparece na lista; sem senha, só entra quem tem o código. Não há sala aberta a qualquer um: quem entra vê o IP dos outros. Na mesma casa aparece sempre. Fica vivo entre as cenas. Nada do que chega da rede é confiável.
 
 signal mudou                                   ## sala, lista ou texto
 signal comecou                                 ## `partida` pronta: montar a cena
@@ -35,7 +35,7 @@ var partida := {}                ## {semente, mapa, trio, gente, eu}
 var salas := {}                  ## na rede da casa: id -> sala (ver _sala_limpa), com ip, porta e t
 var salas_fora := {}             ## anunciadas na internet: id -> sala
 var lista_ok := ""               ## leitura da lista: "", "ok" ou "falhou"
-var aberta := false              ## a sala está na lista e qualquer um entra
+const SENHA_MIN := 6      ## o código vai para a lista trancado pela senha: curta demais, um programa adivinha
 var senha := ""                  ## a sala está na lista e pede senha
 var _selo := ""                  ## o código da sala, trancado com a senha
 var _lista_ate := -1.0
@@ -111,7 +111,7 @@ func _exit_tree() -> void:
 
 # ---------------- pedidos da tela ----------------
 ## Aberta: na lista, entra qualquer um. Com senha: na lista, com cadeado. Nenhum dos dois: fora da lista, só pelo código.
-func criar(p_mapa: String, p_trio: bool, classe: String, p_aberta: bool = false, p_senha: String = "") -> void:
+func criar(p_mapa: String, p_trio: bool, classe: String, p_senha: String = "") -> void:
 	fechar()
 	estado = "abrindo"
 	texto = "Abrindo a sala"
@@ -119,8 +119,9 @@ func criar(p_mapa: String, p_trio: bool, classe: String, p_aberta: bool = false,
 	mapa = p_mapa
 	trio = p_trio
 	codigo = SfEncontro.novo_codigo()
-	aberta = p_aberta
-	senha = "" if p_aberta else p_senha.strip_edges()
+	senha = p_senha.strip_edges()
+	if senha.length() < SENHA_MIN:      # curta: fica fora da lista, só com o código
+		senha = ""
 	if senha != "":
 		_selo = SfEncontro.trancar(SfEncontro.chave_senha(senha, _marca_id), {"codigo": codigo})
 	gente = [{"id": 0, "nome": SfPerfil.nome(), "classe": classe, "equipe": 0}]
@@ -176,7 +177,6 @@ func fechar() -> void:
 		else:
 			_encontro.anunciar({"id": _marca_id, "fim": true})
 	_anunciada = false
-	aberta = false
 	senha = ""
 	_selo = ""
 	_encontro.fechar()
@@ -831,7 +831,7 @@ func _mudou_anuncio() -> void:
 ## O mural aceita 250 recados por dia de cada endereço: por isso só avisa mudanças de vez em quando.
 func _na_lista(dt: float) -> void:
 	_anuncio_t -= dt
-	if dono and (aberta or senha != "") and internet in ["ok", "dificil"] and estado in ["sala", "partida"] and _anuncio_t <= 0.0:
+	if dono and senha != "" and internet in ["ok", "dificil"] and estado in ["sala", "partida"] and _anuncio_t <= 0.0:
 		_anuncio_t = 180.0
 		_anuncio_ult = _t
 		_anuncios += 1
@@ -850,7 +850,7 @@ func _na_lista(dt: float) -> void:
 					var id := str(m.get("id", "")).left(8)
 					novas.erase(id)
 					var s := {} if m.get("fim") == true or id == _marca_id or novas.size() >= 100 else _sala_limpa(m)
-					if not s.is_empty():
+					if not s.is_empty() and s["selo"] != "":      # da internet, só sala com senha
 						novas[id] = s
 				salas_fora = novas
 			mudou.emit())

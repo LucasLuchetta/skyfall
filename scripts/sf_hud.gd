@@ -148,7 +148,6 @@ var _campo := 1                ## na tela de amigos: 0 nome, 1 código, 2 criar 
 var _alvo_id := ""             ## sala marcada na lista, que muda de ordem sozinha
 var _alvo := {}                ## sala que pediu senha
 var _senha := ""
-var _aberta := true
 var _codigo := ""
 var _copiou := 0.0
 var _cliques: Array = []       ## [Rect2, Callable] do último desenho
@@ -204,8 +203,12 @@ func _abrir_criar() -> void:
 	tela = "criar"
 
 func _criar() -> void:
+	var c := _senha.strip_edges().length()
+	if c > 0 and c < SfRede.SENHA_MIN:
+		jogo.rede.erro = SfTexto.t("A senha precisa ter pelo menos %d caracteres.") % SfRede.SENHA_MIN
+		return
 	tela = "amigos"
-	jogo.rede.criar(jogo.mapa, jogo.trio, jogo.classe, _aberta, _senha)
+	jogo.rede.criar(jogo.mapa, jogo.trio, jogo.classe, _senha)
 
 ## Telas "criar" e "senha".
 func _tecla_senha(ev: InputEventKey) -> void:
@@ -218,12 +221,10 @@ func _tecla_senha(ev: InputEventKey) -> void:
 				_criar()
 			else:
 				_confirmar_senha()
-		KEY_UP, KEY_DOWN, KEY_TAB:
-			_aberta = not _aberta
 		KEY_BACKSPACE:
 			_senha = _senha.left(-1)
 		_:
-			if ev.unicode >= 32 and not ev.is_command_or_control_pressed() and (tela == "senha" or not _aberta):
+			if ev.unicode >= 32 and not ev.is_command_or_control_pressed():
 				jogo.rede.erro = ""
 				_senha = (_senha + char(ev.unicode)).left(20)
 
@@ -234,26 +235,17 @@ func _campo_senha(x: float, y: float) -> void:
 	_t(Vector2(x + 128, y), _senha + pisca, 24, UiStyle.CREAM, -1)
 
 func _tela_criar(v: Vector2) -> void:
-	var r := _quadro(v, "Criar sala", 520)
-	var x := r.position.x + 60
-	var y := r.position.y + 128
-	for i in 2:
-		var on := _aberta == (i == 0)
-		_linha_tela(Rect2(x, y - 34, 760, 68), on, func() -> void: _aberta = i == 0)
-		if i == 1:
-			UiStyle.image(self, "h_cadeado", Rect2(x + 14, y - 16, 32, 32))
-		_t(Vector2(x + 60, y - 12), ["Aberta", "Privada com senha"][i], 24, UiStyle.GOLD if on else UiStyle.CREAM, -1)
-		_t(Vector2(x + 60, y + 16), ["Aparece na lista e qualquer pessoa entra.", "Aparece na lista com cadeado. Só entra quem souber a senha ou tiver o código."][i], 17, UiStyle.PALE, -1)
-		y += 80
-	y += 6
-	if _aberta:
-		_t(Vector2(v.x / 2, y), "Quem entra na sua sala pode ver o endereço IP da sua internet.", 18, UiStyle.PALE)
+	var r := _quadro(v, "Criar sala", 440)
+	var y := r.position.y + 136
+	_campo_senha(r.position.x + 135, y)
+	if jogo.rede.erro != "":
+		_t(Vector2(v.x / 2, y + 46), jogo.rede.erro, 20, RUBRO)
 	else:
-		_campo_senha(x + 75, y)
-		_t(Vector2(v.x / 2, y + 42), "Sem senha, a sala fica fora da lista: só entra quem tiver o código.", 17, UiStyle.PALE)
+		_t(Vector2(v.x / 2, y + 46), "Com senha, a sala aparece na lista. Sem senha, só entra quem tiver o código.", 18, UiStyle.PALE)
+	_t(Vector2(v.x / 2, y + 82), "Quem entra na sua sala pode ver o endereço IP da sua internet.", 18, UiStyle.PALE)
 	_linha_tela(Rect2(v.x / 2 - 195, r.end.y - 128, 390, 56), true, _criar)
 	UiStyle.big(self, Vector2(v.x / 2, r.end.y - 100), "Enter cria a sala", 28, UiStyle.GOLD)
-	_t(Vector2(v.x / 2, r.end.y - 36), "Setas trocam o tipo, Esc volta", 18, UiStyle.PALE)
+	_t(Vector2(v.x / 2, r.end.y - 36), "Esc volta", 18, UiStyle.PALE)
 
 func _tela_senha(v: Vector2) -> void:
 	var r := _quadro(v, SfTexto.t("Sala de %s") % _alvo["nome"], 340)
@@ -433,7 +425,7 @@ func _sala(v: Vector2) -> void:
 	_t(Vector2(r.end.x - 196, y), "Convite copiado!" if _copiou > 0.0 else "Copiar convite", 22, VERDE if _copiou > 0.0 else UiStyle.CREAM)
 	y += 50
 	if rd.dono:
-		_t(Vector2(v.x / 2, y), {"ok": ("Sala aberta: aparece na lista para todos." if rd.aberta else (SfTexto.t("Sala na lista. Senha: %s") % rd.senha if rd.senha != "" else "Fora da lista: só entra quem tiver o código.")), "dificil": "Se um amigo não conseguir entrar, peça para ele criar a sala.", "fora": "Sem internet: só entra quem está na mesma rede."}.get(rd.internet, ""), 18, RUBRO if rd.internet == "fora" else UiStyle.PALE)
+		_t(Vector2(v.x / 2, y), {"ok": (SfTexto.t("Sala na lista. Senha: %s") % rd.senha if rd.senha != "" else "Fora da lista: só entra quem tiver o código."), "dificil": "Se um amigo não conseguir entrar, peça para ele criar a sala.", "fora": "Sem internet: só entra quem está na mesma rede."}.get(rd.internet, ""), 18, RUBRO if rd.internet == "fora" else UiStyle.PALE)
 	else:
 		_t(Vector2(v.x / 2, y), SfTexto.t("Conexão: %d ms") % rd.ping(), 18, UiStyle.PALE)
 	y += 40
@@ -549,7 +541,7 @@ func _opcoes() -> Array:
 	var m: Dictionary = SfDados.d["mapas"][jogo.mapa]
 	return [
 		[SfTexto.t("Zarpar"), "contra bots", _zarpar],
-		[SfTexto.t("Jogar online"), "salas abertas e amigos", _abrir_amigos],
+		[SfTexto.t("Jogar online"), "crie uma sala ou entre com o código", _abrir_amigos],
 		["Modo", SfTexto.t("esquadrão de 3") if jogo.trio else SfTexto.t("solo"), func() -> void: jogo.trio = not jogo.trio],
 		["Mapa", SfTexto.t("%s, %d navios") % [m["nome"], m["jogadores"]], func() -> void: jogo.mapa = "grande" if jogo.mapa == "prototipo" else "prototipo"],
 		["Som", "desligado" if SfSom.mudo else "ligado", func() -> void: SfSom.mudar(not SfSom.mudo)],

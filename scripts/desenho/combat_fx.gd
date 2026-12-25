@@ -72,7 +72,7 @@ func shot(team: int, k: float, at: Vector3, st: int = FERRO) -> Node3D:
 	body.name = "corpo"
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var size := k
-	var trail: GPUParticles3D
+	var trail: Fagulhas
 	match st:
 		FERRO, DERRETIDO:      # bala de ferro envolta em fogo / gota de metal derretido
 			var hot := st == DERRETIDO
@@ -125,7 +125,7 @@ func _kit_body(mi: MeshInstance3D, node: String, team: int) -> void:
 			_over[src] = m
 		mi.set_surface_override_material(i, _over[src])
 
-func _embers(c: Color, k: float, shape: int, amount: int) -> GPUParticles3D:
+func _embers(c: Color, k: float, shape: int, amount: int) -> Fagulhas:
 	var p := _particles(2, c, amount, 2.0, 0.5, 1.3 * k, 180.0, 1.0, false)
 	p.draw_pass_1 = _sized("glifo", {"shape": shape}, 1.5 * k)
 	return p
@@ -162,12 +162,12 @@ func _aim_tail(n: Node3D, vel: Vector3) -> void:
 
 ## Some com a bala, mas deixa a fumaça terminar no ar.
 func drop(n: Node3D) -> void:
-	var t: GPUParticles3D = n.get_node("rastro")
+	var t: Fagulhas = n.get_node("rastro")
 	t.emitting = false
 	t.reparent(self)
 	var tw := t.create_tween()
 	tw.tween_interval(t.lifetime + 0.1)
-	tw.tween_callback(t.queue_free)
+	tw.tween_callback(_devolve.bind(t))
 	n.queue_free()
 
 ## Impacto de cada bala.
@@ -575,9 +575,49 @@ static func _curve(pts: Array) -> CurveTexture:
 ## Partículas de fumaça/fogo/magia. A direção é o eixo Y do nó. Processos e malhas ficam guardados: tiro repetido não cria recurso novo.
 ## Quanto das partículas sai: o jogo baixa isto quando a placa de vídeo aperta.
 static var quanto := 1.0
-func _particles(mode: int, color: Color, amount: int, spd: float, life: float, size: float, spread: float, lift: float, once: bool) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = maxi(1, amount if amount < 4 else ceili(amount * quanto))
+
+## Reserva de sistemas de partículas, por quantidade. Criar um pede memória de vídeo ao Windows e apagar a devolve: numa
+## briga isso tomava mais da metade do tempo do processador. Aqui eles vão e voltam.
+var _reserva := {}
+const LOTES := {3: 12, 5: 40, 8: 40, 12: 24, 18: 16, 26: 10, 40: 4}      ## tamanhos usados e quantos já nascem prontos
+func _pega(pedido: int) -> Fagulhas:
+	var n := pedido
+	var falta := 1000
+	for k: int in LOTES:
+		if absi(k - pedido) < falta and pedido <= 48:
+			falta = absi(k - pedido)
+			n = k
+	var l: Array = _reserva.get(n, [])
+	var p: Fagulhas = l.pop_back() if not l.is_empty() else null
+	if p == null:
+		p = Fagulhas.new()
+		p.amount = n
+	else:
+		p.zerar()
+	return p
+
+func encher_reserva() -> void:
+	for n: int in LOTES:
+		for i: int in LOTES[n]:
+			var p := Fagulhas.new()
+			p.amount = n
+			p.emitting = false
+			(_reserva.get_or_add(n, []) as Array).append(p)
+
+func _devolve(p: Fagulhas) -> void:
+	p.emitting = false
+	if p.get_parent():
+		p.get_parent().remove_child(p)
+	(_reserva.get_or_add(p.amount, []) as Array).append(p)
+
+func _notification(o: int) -> void:
+	if o == NOTIFICATION_PREDELETE:
+		for l: Array in _reserva.values():
+			for p: Fagulhas in l:
+				p.free()
+
+func _particles(mode: int, color: Color, amount: int, spd: float, life: float, size: float, spread: float, lift: float, once: bool) -> Fagulhas:
+	var p := _pega(maxi(1, amount if amount < 4 else ceili(amount * snappedf(quanto, 0.25))))
 	p.lifetime = life
 	p.one_shot = once
 	p.explosiveness = 0.92 if once else 0.0
@@ -626,15 +666,14 @@ static func _sized(shader: String, params: Dictionary, size: float) -> QuadMesh:
 	return _pmesh[key]
 
 ## Labareda contínua e pequena, presa a um navio: não se apaga ao encostar no convés.
-func chama(size: float, amount: int, life: float = 0.7, verde: bool = false) -> GPUParticles3D:
+func chama(size: float, amount: int, life: float = 0.7, verde: bool = false) -> Fagulhas:
 	var p := _particles(1, Color.WHITE, amount, 1.6, life, size, 22.0, -7.0, false)
 	p.draw_pass_1 = _sized("fogo_real", {"energy": 1.45, "smoke": 0.3, "calor": 0.7, "macio": 0.35}.merged({"hue": 1} if verde else {}), size * 1.9)
 	return p
 
 ## Coluna de fumaça (nevoa = false) ou névoa rasteira (true) que se funde num corpo só. Usada no dano e no naufrágio.
-func fumaca(color: Color, amount: int, spd: float, life: float, size: float, lift: float, once: bool = false, nevoa: bool = false, abre: float = 16.0) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
-	p.amount = amount
+func fumaca(color: Color, amount: int, spd: float, life: float, size: float, lift: float, once: bool = false, nevoa: bool = false, abre: float = 16.0) -> Fagulhas:
+	var p := _pega(amount)
 	p.lifetime = life
 	p.one_shot = once
 	p.explosiveness = 0.6 if once else 0.0
@@ -670,21 +709,20 @@ func fumaca(color: Color, amount: int, spd: float, life: float, size: float, lif
 	p.visibility_aabb = AABB(Vector3.ONE * -40.0, Vector3.ONE * 80.0)
 	return p
 
-func _fire_once(p: GPUParticles3D, at: Vector3, dir: Vector3, life: float) -> void:
+func _fire_once(p: Fagulhas, at: Vector3, dir: Vector3, life: float) -> void:
 	p.transform = Transform3D(_axis(dir, 1.0, 1.0), at)
 	add_child(p)
-	p.emitting = true
+	p.restart()
 	var tw := p.create_tween()
 	tw.tween_interval(life + 0.4)
-	tw.tween_callback(p.queue_free)
+	tw.tween_callback(_devolve.bind(p))
 
 func puffs(at: Vector3, mode: int, color: Color, amount: int, spd: float, life: float, size: float, dir: Vector3 = Vector3.UP, spread: float = 180.0, lift: float = -1.5) -> void:
 	_fire_once(_particles(mode, color, amount, spd, life, size, spread, lift, true), at, dir, life)
 
 ## Desenhos subindo e se abrindo: 0 cruz, 1 brilho, 2 losango, 3 brasa.
 func glyphs(at: Vector3, shape: int, color: Color, amount: int, spd: float, life: float, size: float, radius: float) -> void:
-	var p := GPUParticles3D.new()
-	p.amount = amount
+	var p := _pega(amount)
 	p.lifetime = life
 	p.one_shot = true
 	p.explosiveness = 0.75
@@ -714,10 +752,9 @@ func glyphs(at: Vector3, shape: int, color: Color, amount: int, spd: float, life
 
 ## Faíscas: riscos finos na direção do voo, do amarelo ao vermelho, caindo.
 func sparks(at: Vector3, color: Color, amount: int, spd: float, dir: Vector3 = Vector3.UP, spread: float = 180.0) -> void:
-	var p := GPUParticles3D.new()
+	var p := _pega(amount)
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = amount
 	p.lifetime = 0.55
 	var key := "s%s%.0f%.0f" % [color.to_html(), spd, spread]
 	if not _pms.has(key):
@@ -762,10 +799,9 @@ func sparks(at: Vector3, color: Color, amount: int, spd: float, dir: Vector3 = V
 
 ## Lascas compridas (madeira) ou cacos (pedra) girando e caindo.
 func debris(at: Vector3, color: Color, amount: int, k: float = 1.0) -> void:
-	var p := GPUParticles3D.new()
+	var p := _pega(amount)
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.amount = amount
 	p.lifetime = 1.4
 	var key := "d%s%.1f" % [color.to_html(), k]
 	if not _pms.has(key):
@@ -827,25 +863,16 @@ static func soft_tex() -> Texture2D:
 	return _soft
 
 ## Número de dano subindo e sumindo.
+var _numeros: NumerosDano
 func damage_number(at: Vector3, amount: float, color: Color, scale_f: float = 1.0) -> void:
 	if quiet:
 		return
 	if amount < 1.0:
 		return
-	var l := Label3D.new()
-	l.text = str(roundi(amount))
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.fixed_size = true
-	l.pixel_size = 0.00035 * scale_f
-	l.font_size = 64
-	l.outline_size = 14
-	l.modulate = color
-	l.outline_modulate = Color(0.1, 0.05, 0.05, 0.9)
-	l.position = at + Vector3(randf_range(-1.5, 1.5), 2.0, randf_range(-1.5, 1.5))
-	add_child(l)
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(l, "position:y", l.position.y + 6.0, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.35)
-	tw.tween_property(l, "outline_modulate:a", 0.0, 0.9).set_delay(0.35)
-	tw.chain().tween_callback(l.queue_free)
+	if _numeros == null:
+		var camada := CanvasLayer.new()
+		camada.layer = -1      # atrás do HUD
+		add_child(camada)
+		_numeros = NumerosDano.new()
+		camada.add_child(_numeros)
+	_numeros.soma(at + Vector3(randf_range(-1.5, 1.5), 2.0, randf_range(-1.5, 1.5)), str(roundi(amount)), color, scale_f)

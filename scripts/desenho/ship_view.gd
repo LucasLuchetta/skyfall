@@ -59,13 +59,13 @@ func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO,
 	parent.add_child(mi)
 	return mi
 
-var _sparks: GPUParticles3D
-var _wake: GPUParticles3D
+var _sparks: Fagulhas
+var _wake: Fagulhas
 
 ## Rastro mágico: faíscas azuis caindo dos cristais e esteira de vento branca atrás da popa.
 func _build_trails() -> void:
 	for kind in ["sparks", "wake"]:
-		var p := GPUParticles3D.new()
+		var p := Fagulhas.new()
 		var pm := ParticleProcessMaterial.new()
 		pm.gravity = Vector3(0, -1.5, 0) if kind == "sparks" else Vector3.ZERO
 		var mesh := SphereMesh.new()
@@ -155,8 +155,8 @@ var _flash: StandardMaterial3D
 var _wheel := false
 var _spin: Array[Node3D] = []
 
-func _wake_like(c: Color, amount: int, life: float, size: float) -> GPUParticles3D:
-	var p := GPUParticles3D.new()
+func _wake_like(c: Color, amount: int, life: float, size: float) -> Fagulhas:
+	var p := Fagulhas.new()
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3.UP
 	pm.spread = 12.0
@@ -232,6 +232,7 @@ func _use_kit() -> void:
 			pm.initial_velocity_max = 1.2
 			pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 			pm.emission_box_extents = Vector3(1.6, 0.2, 0.6)
+			mp.process_material = pm
 			mp.position = Vector3(x, -2.2, 0)
 	for fl: Array in d["flags"]:
 		var n := AssetKit.instance("torre", "bandeira", self, Vector3(fl[0], fl[1], 0.0), state.team)

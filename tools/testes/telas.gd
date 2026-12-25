@@ -54,16 +54,20 @@ func _process(_dt: float) -> bool:
 			h._confirmar_senha()
 			assert(h.tela == "senha" and r.erro != "")
 			h._abrir_criar()
-		220: foto("criar_aberta")
-		221: clica(Vector2(h.get_viewport_rect().size.x / 2, h.get_viewport_rect().size.y / 2 - 260 + 208))
-		222:
-			print("clique em privada: ", not h._aberta)
+		220: foto("criar")
+		221:
+			h._senha = "mar"
+			h._criar()
+			print("recusa senha curta: ", h.tela == "criar" and r.erro != "")
+		224: foto("criar_curta")
+		225:
+			r.erro = ""
 			h._senha = "mar123"
 		226: foto("criar_senha")
 		227: h._criar()
 		420: foto("sala")
 		421:
-			print("sala: ", r.estado, " aberta=", r.aberta, " com senha=", r.senha != "", " erro=", r.erro)
+			print("sala: ", r.estado, " com senha=", r.senha != "", " erro=", r.erro)
 			r.fechar()
 		425: h._rede_mudou()
 		430: h._abrir_amigos()

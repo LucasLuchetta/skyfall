@@ -12,8 +12,8 @@ var sem_mastro := false
 var _v: ShipView
 var _p: Dictionary
 var _ferido: MeshInstance3D
-var _fogos: Array[GPUParticles3D] = []
-var _fumos: Array[GPUParticles3D] = []
+var _fogos: Array[Fagulhas] = []
+var _fumos: Array[Fagulhas] = []
 var _luz: OmniLight3D
 var _t := 0.0
 var _novo := true
@@ -79,7 +79,7 @@ func _acende() -> void:
 	_luz.position = Vector3(a[0], a[1] + 1.2, a[2])
 	_v.add_child(_luz)
 
-func _brota(p: GPUParticles3D, at: Vector3) -> GPUParticles3D:
+func _brota(p: Fagulhas, at: Vector3) -> Fagulhas:
 	p.position = at
 	p.emitting = false
 	_v.add_child(p)

@@ -20,10 +20,9 @@ Escolha **Jogar online** no menu.
 
 | Quero | Como |
 |---|---|
-| Entrar em uma sala qualquer | Escolha uma da lista. Cadeado quer dizer que pede senha. |
 | Chamar um amigo | Crie a sala, aperte **C** e mande o convite. Ele entra com o código. |
-| Sala aberta | Qualquer pessoa entra pela lista. |
-| Sala privada | Aparece com cadeado e pede senha. Sem senha, fica fora da lista e só entra quem tem o código. |
+| Sala com senha | Aparece na lista com cadeado. Entra quem souber a senha (pelo menos 6 caracteres) ou tiver o código. |
+| Sala sem senha | Fica fora da lista da internet. Só entra quem tem o código. |
 
 Os lugares vazios são preenchidos por bots. Todos precisam ter a mesma versão do jogo.
 
@@ -31,7 +30,7 @@ Se um amigo não conseguir entrar, troquem: quem ia entrar cria a sala. Algumas 
 
 ### Privacidade
 
-Os computadores se ligam direto um ao outro. Por isso **quem joga na mesma sala pode ver o endereço IP dos outros**. Em sala aberta, isso vale para qualquer pessoa que entrar.
+Os computadores se ligam direto um ao outro. Por isso **quem joga na mesma sala pode ver o endereço IP dos outros**. Passe o código e a senha só para quem você conhece.
 
 Para se acharem, os jogos usam dois serviços públicos: [ntfy.sh](https://ntfy.sh), que passa os endereços de forma cifrada e mostra a lista de salas, e servidores STUN do Google e da Cloudflare, que dizem com que endereço você aparece na internet. O jogo não coleta mais nada.
 
